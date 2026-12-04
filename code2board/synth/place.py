@@ -54,6 +54,7 @@ if (!cands.length) {
   return out;
 }
 
+out.candidates = cands.slice(0, 5).map(d => ({ name: d.name || null, score: modScore(d) }));
 const dev = cands[0];
 out.deviceName = dev.name || null;
 out.deviceUuid = dev.uuid || null;
@@ -87,6 +88,7 @@ class Placement:
     designator: str | None = None
     ok: bool = False
     reason: str = ""
+    candidates: list | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -98,6 +100,7 @@ class Placement:
             "designator": self.designator,
             "ok": self.ok,
             "reason": self.reason,
+            "candidates": self.candidates or [],
         }
 
 
@@ -128,6 +131,7 @@ def place_module(editor: Editor, spec: ModuleSpec, x: int, y: int) -> Placement:
         designator=v.get("designator"),
         ok=bool(v.get("ok")),
         reason=v.get("reason") or ("" if v.get("ok") else "未知原因"),
+        candidates=v.get("candidates"),
     )
 
 
