@@ -1,0 +1,69 @@
+# case1 器件与引脚映射（2026-12-04）
+
+## 两个关键事实
+
+### 1. STM32F103C8T6 的正确立创编号是 **C8734**
+
+之前测试用的 `C2040` **不是** STM32 —— 它是 RP2040（网表 props 里 `LCSC Part Name: SC0914(13)`，
+57 个引脚、pinName 是 `GPIO0..GPIO29`）。这是靠 `lib_Device.search("STM32F103C8T6")` 查出来的，不要凭记忆写编号：
+
+```
+lib_Device.search("STM32F103C8T6")  → 9 条结果，第一条即：
+  name: STM32F103C8T6   supplierPart: C8734   uuid: accfc2f6010745268febab2459577079
+```
+
+### 2. 符号引脚名可以直接对上 `.ioc` 的引脚名
+
+C8734 放到原理图后（57 → 实际 48 脚封装，实测取到的 pinName）：
+
+| pinNumber | pinName |
+|---|---|
+| 1 | VBAT |
+| 2 | PC13-TAMPER-RTC |
+| 3 | PC14-OSC32_IN |
+| 4 | PC15-OSC32_OUT |
+| 5 | PD0-OSC_IN |
+| 6 | PD1-OSC_OUT |
+| 7 | NRST |
+| 10 | PA0-WKUP |
+| 11 | PA1 |
+
+`.ioc` 里的引脚名（case1）：`PA9 / PA10 / PA13 / PA14 / PB6 / PB7 / PB12 / PC13 / PD0 / PD1`
+
+匹配结果实测：
+
+| .ioc 引脚 | 符号中是否存在 | 说明 |
+|---|---|---|
+| PA9 | ✅ 精确命中 | |
+| PB6 | ✅ 精确命中 | |
+| PC13 | ⚠️ 需前缀匹配 | 符号里是 `PC13-TAMPER-RTC` |
+
+**结论：不需要外部引脚映射表**。规则是：
+
+```python
+def match_pin(ir_pin: str, symbol_pins: list[dict]) -> dict | None:
+    exact = [p for p in symbol_pins if p["pinName"] == ir_pin]
+    if exact:
+        return exact[0]
+    # 处理 PC13-TAMPER-RTC / PA0-WKUP 这类带功能后缀的
+    pref = [p for p in symbol_pins if str(p["pinName"]).split("-")[0] == ir_pin]
+    return pref[0] if pref else None
+```
+
+这条打通之后，「`.ioc` 引脚 → 符号引脚号 → 打网络标签」的链路就不依赖任何手工数据了。
+
+## 实测环境快照
+
+```
+工程      c2b-s1-1796405693300  (c28736fdaacb83bdf5ac2b1fd9841c36161914f4406786cd1dbfc227f4dcdebc)
+schematic 1929d4a4750556fb
+新页      （case1_mcu.py 每次调用新建一页，用于隔离测试）
+器件      C8734 → compId 见运行输出
+```
+
+## 下一步
+
+1. 用 `match_pin` 把 `.ioc` 的 6 个用户引脚（PA9/PA10/PB6/PB7/PB12/PC13）逐个打标签
+   （SWD 的 PA13/PA14 与晶振 PD0/PD1 归最小系统，不打）；
+2. 导入 PCB，读回两侧 net，`pin_contract.compare()` 判 0 差异；
+3. 这段逻辑进 `code2board/synth/`（网表合成）与 `eda/schematic.py`（`attach_net_by_pin_name`）。
