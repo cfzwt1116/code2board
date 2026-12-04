@@ -63,12 +63,12 @@ out.deviceName = dev.name || null;
 // 幂等：页上已有同一料号就跳过（重复跑 c2b run 不累积器件）
 // 用 supplierId（C 号）或 manufacturerId 精确匹配 —— name 是模板串 "={Manufacturer Part}"，不可用
 const allNow = (await eda.sch_PrimitiveComponent.getAll()) || [];
-const devName = String(dev.name || "").toLowerCase();
-const dup = allNow.find(c => {
-  // 页上器件的 subPartName 形如 "<型号>.1"，用它比用 name（模板串）可靠
-  const sub = String(c.subPartName || "").toLowerCase();
-  return devName !== "" && (sub.startsWith(devName) || sub.includes(devName));
-});
+// 用供应商料号（C 号）精确匹配 —— lib_Device.search() 与 getAll() 两侧都有 supplierId，
+// 是唯一稳定标识（name 在 getAll() 里是模板串 "={Manufacturer Part}"，subPartName 命名也不一致）
+const devCid = String(dev.supplierId || "").toLowerCase();
+const dup = devCid === "" ? null : allNow.find(
+  c => String(c.supplierId || "").toLowerCase() === devCid
+);
 if (dup) {
   out.ok = true;
   out.skipped = true;
