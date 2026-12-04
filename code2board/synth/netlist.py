@@ -64,6 +64,15 @@ def check_i2c_addresses(modules: Iterable[ModuleSpec]) -> list[str]:
     return [f"I2C 地址冲突 {addr}: {', '.join(ids)}" for addr, ids in seen.items() if len(ids) > 1]
 
 
+# 总线信号：多个设备可以挂在同一根线上，不算引脚冲突
+SHARED_SIGNALS = {"SCL", "SDA", "SCK", "MOSI", "MISO", "CLK", "SWCLK", "SWDIO"}
+
+
+def is_shared_signal(func: str) -> bool:
+    """模块引脚功能名是否为可共享的总线信号。"""
+    return str(func or "").upper() in SHARED_SIGNALS
+
+
 def check_pin_reuse(assignments: Iterable[tuple[str, str]]) -> list[str]:
     """assignments: [(引脚名, 模块id)] —— 允许同一引脚出现多次，用于检测重复占用。
 

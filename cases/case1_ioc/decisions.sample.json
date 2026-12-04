@@ -1,0 +1,66 @@
+{
+ "schema_version": 1,
+ "input_digest": "sha256:case1-sample",
+ "intent": [
+  {
+   "id": "oled1",
+   "module_type": "ssd1306_oled_i2c",
+   "bus": "I2C1",
+   "address": "0x3C",
+   "pins": {"SCL": "PB6", "SDA": "PB7"},
+   "confidence": 0.92,
+   "evidence": [
+    {"source": "Core/Src/main.c:41", "quote": "ssd1306_Init();"},
+    {"source": "ioc:PB6", "quote": "I2C1_SCL"}
+   ],
+   "rationale": "调用 ssd1306_Init 且 I2C1 上有 SCL/SDA，判定为 OLED",
+   "needs_confirmation": false
+  },
+  {
+   "id": "sht1",
+   "module_type": "sht30_i2c",
+   "bus": "I2C1",
+   "address": "0x44",
+   "pins": {"SCL": "PB6", "SDA": "PB7"},
+   "confidence": 0.88,
+   "evidence": [
+    {"source": "App/sht30.c:12", "quote": "HAL_I2C_Mem_Read(&hi2c1, 0x44<<1, ...)"}
+   ],
+   "rationale": "对 0x44 做 I2C 读，SHT30 典型地址",
+   "needs_confirmation": false
+  },
+  {
+   "id": "key1",
+   "module_type": "button",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PB12"},
+   "confidence": 0.8,
+   "evidence": [{"source": "ioc:PB12", "quote": "GPIO_Input / KEY"}],
+   "rationale": "PB12 标注 KEY 且配置为输入",
+   "needs_confirmation": false
+  },
+  {
+   "id": "led1",
+   "module_type": "led",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PC13"},
+   "confidence": 0.8,
+   "evidence": [{"source": "ioc:PC13", "quote": "GPIO_Output / LED"}],
+   "rationale": "PC13 标注 LED 且配置为输出",
+   "needs_confirmation": false
+  },
+  {
+   "id": "uart1",
+   "module_type": "usb_uart_debug",
+   "bus": "USART1",
+   "address": null,
+   "pins": {"TX": "PA9", "RX": "PA10"},
+   "confidence": 0.75,
+   "evidence": [{"source": "ioc:PA9/PA10", "quote": "USART1_TX / USART1_RX"}],
+   "rationale": "USART1 用于 printf 调试",
+   "needs_confirmation": false
+  }
+ ]
+}

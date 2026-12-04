@@ -84,6 +84,35 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_plan(args: argparse.Namespace) -> int:
+    import json as _json
+    from pathlib import Path as _Path
+
+    from code2board.agent.decisions import Decisions
+    from code2board.kb.loader import load_mcu
+    from code2board.synth.plan import plan_from_decisions
+
+    dec = Decisions.model_validate_json(_Path(args.decisions).read_text(encoding="utf-8"))
+    mcu = load_mcu(args.mcu)
+    rep = plan_from_decisions(dec, mcu, chip_level=args.chip_level)
+
+    print(f"MCU: {mcu.part} ({mcu.lcsc})  模块 {len(rep.modules)} 个")
+    print(f"BOM {len(rep.bom.lines)} 行  |  引脚分配 {len(rep.pin_assignments)} 条"
+          f"  |  错误 {len(rep.errors)}  警告 {len(rep.warnings)}")
+    for line in rep.bom.lines:
+        print(f"  [{line.mode:7s}] {line.query:28s} x{line.qty}  ({line.module_id}/{line.role})")
+    for e in rep.errors:
+        print("  ERROR:", e)
+    for w in rep.warnings:
+        print("  WARN :", w)
+    if args.out:
+        _Path(args.out).write_text(
+            _json.dumps(rep.as_dict(), ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        print("报告:", args.out)
+    return 0 if rep.ok else 4
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -111,6 +140,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--page", default=None, help="指定原理图页 uuid")
     r.add_argument("--art-dir", default=None, help="产物目录（默认 runs/<时间戳>）")
     r.set_defaults(func=_cmd_run)
+
+    pl = sub.add_parser("plan", help="从 decisions.json 生成 BOM 与冲突报告（纯本地，不碰编辑器）")
+    pl.add_argument("decisions")
+    pl.add_argument("--mcu", default="stm32f103c8", help="MCU 模板名或型号")
+    pl.add_argument("--chip-level", action="store_true", help="按芯片级拆器件（默认载板模式）")
+    pl.add_argument("--out", default=None, help="把报告写成 json")
+    pl.set_defaults(func=_cmd_plan)
 
     args = parser.parse_args(argv)
     return args.func(args)
