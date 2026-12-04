@@ -1,0 +1,34 @@
+# 有源蜂鸣器（三极管驱动）
+
+id: buzzer_active
+name: 有源蜂鸣器（三极管驱动）
+bus: gpio_out
+pins: [GPIO]
+active: high
+
+evidence:
+  includes: [buzzer, BUZZER, beep]
+  gpio_labels: [BEEP, BUZZER, BUZ]
+  calls: [HAL_GPIO_WritePin, digitalWrite, tone]
+
+carrier:
+  headers: ["3P 2.54"]
+  query: "有源蜂鸣器模块 5V"
+
+chip_level:
+  parts:
+    - {role: buzzer, value: "有源 5V 12mm", qty: 1}
+    - {role: driver, value: "S8050", qty: 1}
+    - {role: base_resistor, value: "1k", qty: 1}
+  nets:
+    - {name: BEEP, from: [base_resistor.pin1, mcu.GPIO]}
+    - {name: BEEP_B, from: [base_resistor.pin2, driver.base]}
+    - {name: BUZ_LO, from: [driver.collector, buzzer.minus]}
+    - {name: "+5V", from: [buzzer.plus]}
+
+limits:
+  supply: [4.5, 5.5]
+  current_ma: 30
+
+checks:
+  - 无源蜂鸣器需 PWM 驱动，本模板只支持有源（直流即响）

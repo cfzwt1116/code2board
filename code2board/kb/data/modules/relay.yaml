@@ -1,0 +1,36 @@
+# 继电器（三极管驱动 + 续流二极管）
+
+id: relay
+name: 继电器（NPN/PMOS 驱动 + 续流二极管 + 指示灯）
+bus: gpio_out
+pins: [GPIO]
+active: high
+
+evidence:
+  includes: [relay, RELAY]
+  gpio_labels: [RELAY, RELAY1, K1]
+  calls: [HAL_GPIO_WritePin, digitalWrite]
+
+carrier:
+  headers: ["3P 2.54 或 接线端子"]
+  query: "继电器模块 5V 1路"
+
+chip_level:
+  parts:
+    - {role: relay, value: "SRD-05VDC-SL-C", qty: 1}
+    - {role: driver, value: "S8050", qty: 1, note: NPN 开关}
+    - {role: flyback, value: "1N4148", qty: 1, note: 线圈续流}
+    - {role: base_resistor, value: "1k", qty: 1}
+    - {role: indicator, value: "0805 LED", qty: 1}
+  nets:
+    - {name: RELAY, from: [base_resistor.pin1, mcu.GPIO]}
+    - {name: RELAY_B, from: [base_resistor.pin2, driver.base]}
+    - {name: COIL_LO, from: [driver.collector, relay.coil_minus, flyback.anode]}
+    - {name: "+5V", from: [relay.coil_plus, flyback.cathode]}
+
+limits:
+  supply: [4.5, 5.5]
+
+checks:
+  - 续流二极管必须存在且方向正确（阴极朝 +5V）
+  - 线圈电源与 MCU 逻辑电源分离

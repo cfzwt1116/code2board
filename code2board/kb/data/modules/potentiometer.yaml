@@ -1,0 +1,33 @@
+# 电位器（ADC 输入）
+
+id: potentiometer
+name: 电位器（ADC 分压输入）
+bus: analog
+pins: [ADC]
+active: analog
+
+evidence:
+  includes: [adc, ADC, pot, POT]
+  gpio_labels: [POT, VR, ADJ]
+  calls: [HAL_ADC_Start, HAL_ADC_GetValue, analogRead]
+  modes: [ADC_IN, ADC1_IN, ADC2_IN]
+
+carrier:
+  headers: ["3P 2.54"]
+  query: "电位器模块 10k"
+
+chip_level:
+  parts:
+    - {role: pot, value: "10k 3296W 或 旋转电位器", qty: 1}
+    - {role: decoupling, value: "100nF", qty: 1, note: ADC 输入端滤波}
+  nets:
+    - {name: "+3V3", from: [pot.pin1]}
+    - {name: GND, from: [pot.pin3]}
+    - {name: ADC_IN, from: [pot.pin2, mcu.ADC]}
+
+limits:
+  supply: [3.0, 3.6]
+
+checks:
+  - ADC 引脚必须在 MCU 的 ADC 通道上
+  - 电位器两端必须分别接电源与地（否则读不到满量程）
