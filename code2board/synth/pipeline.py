@@ -42,6 +42,7 @@ class RunResult:
     drc_total: int | None = None
     artifacts: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    placements: list[dict] = field(default_factory=list)
     run_dir: str | None = None
 
     def as_dict(self) -> dict:
@@ -58,6 +59,7 @@ class RunResult:
             "drcTotal": self.drc_total,
             "artifacts": self.artifacts,
             "warnings": self.warnings,
+            "placements": self.placements,
             "runDir": self.run_dir,
         }
 
@@ -83,6 +85,7 @@ def run_ioc(
     art_dir: str | Path | None = None,
     do_export: bool = True,
     editor: Editor | None = None,
+    decisions: str | Path | None = None,
 ) -> RunResult:
     ioc_path = Path(ioc_path)
     ir = parse_ioc(ioc_path)
@@ -115,6 +118,24 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
         res.warnings.append(
             "符号 pinType 全 Undefined：引脚映射契约可用，但自动连线/网表校验不可用"
         )
+
+    # 3) 外设模块放置（可选：给了 decisions.json 才做）
+    if decisions is not None:
+        from code2board.agent.decisions import Decisions
+        from code2board.kb.loader import load_mcu
+        from code2board.synth.place import place_modules
+        from code2board.synth.plan import plan_from_decisions
+
+        dec = Decisions.model_validate_json(Path(decisions).read_text(encoding="utf-8"))
+        prep = plan_from_decisions(dec, load_mcu("stm32f103c8"))
+        res.warnings.extend(prep.errors)
+        placed = place_modules(editor, prep.modules, start_x=900, start_y=900)
+        res.placements = [p.as_dict() for p in placed]
+        failed = [p for p in placed if not p.ok]
+        if failed:
+            res.warnings.append(
+                "外设放置失败 %d 个：%s" % (len(failed), ", ".join(p.module_id for p in failed))
+            )
 
     # 3) PCB 侧焊盘
     boards = pcb.list_boards(editor)

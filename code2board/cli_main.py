@@ -70,6 +70,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         mcu_lcsc=args.mcu,
         page_uuid=args.page,
         art_dir=args.art_dir,
+        decisions=getattr(args, "decisions", None),
     )
     print(f"{res.pin_summary}  DRC totalCount={res.drc_total}")
     for row in res.mapping:
@@ -193,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--mcu", default="C8734", help="MCU 的立创编号")
     r.add_argument("--page", default=None, help="指定原理图页 uuid")
     r.add_argument("--art-dir", default=None, help="产物目录（默认 runs/<时间戳>）")
+    r.add_argument("--decisions", default=None, help="decisions.json：给了就把外设模块也放到原理图上")
     r.set_defaults(func=_cmd_run)
 
     pl = sub.add_parser("plan", help="从 decisions.json 生成 BOM 与冲突报告（纯本地，不碰编辑器）")
