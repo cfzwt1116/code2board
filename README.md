@@ -23,7 +23,8 @@
 python -m code2board.cli_main parse-ioc cases\case1_ioc\case1.ioc
 
 # 2) 编辑器侧主链路（需嘉立创EDA 客户端打开着）
-python -m code2board.cli_main run cases\case1_ioc\case1.ioc --page <页uuid>
+python -m code2board.cli_main run cases\case1_ioc\case1.ioc          # 不传 --page 会自动选页
+python -m code2board.cli_main run cases\case1_ioc\case1.ioc --page <页uuid>   # 指定页
 #    带 --decisions 会把外设模块也自动放到原理图上：
 python -m code2board.cli_main run cases\case2_ioc\case2.ioc --page <页uuid> \
   --decisions cases\case2_ioc\decisions.sample.json
