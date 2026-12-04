@@ -24,7 +24,10 @@ python -m code2board.cli_main parse-ioc cases\case1_ioc\case1.ioc
 
 # 2) 编辑器侧主链路（需嘉立创EDA 客户端打开着）
 python -m code2board.cli_main run cases\case1_ioc\case1.ioc --page <页uuid>
-#    → 引脚映射 6/6、PCB 导入、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
+#    带 --decisions 会把外设模块也自动放到原理图上：
+python -m code2board.cli_main run cases\case2_ioc\case2.ioc --page <页uuid> \
+  --decisions cases\case2_ioc\decisions.sample.json
+#    → 引脚契约、外设放置(含候选清单与电压校验)、PCB 导入、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
 
 # 3) 决策转 BOM（纯本地，不需要编辑器）
 python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip-level]
