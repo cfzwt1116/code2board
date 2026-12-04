@@ -82,3 +82,14 @@ schematic 1929d4a4750556fb
 2. 比对时按「含期望网络的那个 ref」配对，不依赖 designator
 3. 直接用 primitiveId <-> netlist props['Unique ID'] 对齐
 
+
+## round 10：配对修好，但发现更深的问题
+
+把 expected 的 ref 改成「按含期望网络配对」后，输出 '配对到 ref: U? | 命中网络数: 0'，差异 6 条。
+
+结论：**标签确实打成功了（createNetLabel 返回 true），但原理图网表 sch_Netlist.getNetlist() 里根本没有 USART1_TX 这些网络**——不是配对问题，是网表没算进新页。
+
+最可能原因：新建的原理图页未保存 / 未被纳入网表计算。上一轮 SDA_TEST 是在已存在的旧页上成功的，说明机制本身没问题。
+
+下一轮第一步：打标签后调 sch_Document.save()，再读网表；若仍为空，改为在已保存的页上操作（避免每次新建页）。
+

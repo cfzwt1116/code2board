@@ -77,13 +77,24 @@ def main() -> int:
     pcb_nets = pcb.pad_net_map(ed)
 
     # 期望表：符号引脚号 → net（由 .ioc 推出的用户引脚）
-    ref = placed.get("designator") or "U1"
+    # 放置后 designator 是 "U?"（未编号），netlist 里是 U1/U2/U3，
+    # 所以按「哪个 ref 含期望网络」配对，不依赖 designator。
+    net_names = {t["net"] for t in placed.get("tagged", []) if t.get("ok")}
+    ref = next(
+        (cand for cand, pins in sch_nets.items() if net_names & set(pins.values())),
+        placed.get("designator") or "U1",
+    )
+    print("配对到 ref:", ref, "| 命中网络数:", len(net_names & set(sch_nets.get(ref, {}).values())))
+
     expected: dict[str, dict[str, str]] = {ref: {}}
     for t in placed.get("tagged", []):
         if t.get("ok") and t.get("pinNumber"):
             expected[ref][t["pinNumber"]] = t["net"]
 
-    diffs = compare(expected, sch_nets, pcb_nets)
+    # 只比对这个器件，忽略工程里其他历史器件
+    diffs = compare(
+        expected, {ref: sch_nets.get(ref, {})}, {ref: pcb_nets.get(ref, {})}
+    )
     print("期望引脚数:", len(expected[ref]))
     print("差异数:", len(diffs))
     for d in diffs[:10]:
