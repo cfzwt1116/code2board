@@ -62,6 +62,28 @@ def _cmd_intent(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_run(args: argparse.Namespace) -> int:
+    from code2board.synth.pipeline import run_ioc
+
+    res = run_ioc(
+        args.ioc,
+        mcu_lcsc=args.mcu,
+        page_uuid=args.page,
+        art_dir=args.art_dir,
+    )
+    print(f"{res.pin_summary}  DRC totalCount={res.drc_total}")
+    for row in res.mapping:
+        mark = "OK " if row["inPcb"] else "MISS"
+        print(f"  [{mark}] {row['irPin']}({row['net']}) -> pin{row['symbolPin']}")
+    if res.artifacts:
+        print("产物:", res.artifacts)
+    if res.warnings:
+        print("警告:", res.warnings)
+    if res.run_dir:
+        print("运行记录:", res.run_dir)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -82,6 +104,13 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--model", required=True, help="厂商名，见 code2board/agent/vendors.toml")
     i.add_argument("--out", default="decisions.json")
     i.set_defaults(func=_cmd_intent)
+
+    r = sub.add_parser("run", help="端到端主链路：.ioc -> 器件 -> 引脚契约 -> PCB -> DRC -> 导出")
+    r.add_argument("ioc")
+    r.add_argument("--mcu", default="C8734", help="MCU 的立创编号")
+    r.add_argument("--page", default=None, help="指定原理图页 uuid")
+    r.add_argument("--art-dir", default=None, help="产物目录（默认 runs/<时间戳>）")
+    r.set_defaults(func=_cmd_run)
 
     args = parser.parse_args(argv)
     return args.func(args)
