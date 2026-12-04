@@ -31,7 +31,10 @@ return out;
 
 def main() -> int:
     qs = [
-        "SHT30", "SHT31", "温湿度传感器", "DHT11", "继电器 5V", "有源蜂鸣器", "电位器 10k",
+        "有源蜂鸣器模块 5V", "有源蜂鸣器", "蜂鸣器",
+        "电位器模块 10k", "电位器 10k", "电位器",
+        "CH340 模块 USB 转 TTL", "CH340", "USB转TTL",
+        "继电器模块", "继电器", "JQC-3FF", "SRD-05VDC",
     ]
     ed = Editor()
     v = ed.invoke(JS.replace("__Q__", json.dumps(qs, ensure_ascii=False)), timeout_ms=300_000)

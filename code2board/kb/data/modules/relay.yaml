@@ -13,8 +13,8 @@ evidence:
 
 carrier:
   headers: ["3P 2.54 或 接线端子"]
-  query: "继电器 5V"
-  note: 检索词越具体命中越少 —— "继电器模块 5V 1路" 命中 0，"继电器 5V" 命中 10
+  query: "SRD-05VDC"
+  note: 用**型号**作检索词才可靠 —— 实测「继电器」首位是 12V 型号、不含核心词；"SRD-05VDC" 精确命中 SRD-05VDC-SL-A
 
 chip_level:
   parts:
