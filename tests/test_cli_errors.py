@@ -63,3 +63,13 @@ def test_vision_unresolved_returns_5():
     """样本里有待确认器件与 BAD 连线 -> 返回 5（表示待人工确认，不是崩溃）。"""
     obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
     assert main(["vision", str(obs), "--ioc", str(IOC)]) == 5
+
+
+def test_doctor_reports_deps_and_kb(capsys):
+    """doctor 应先报 Python 依赖与知识库（与编辑器无关），再报编辑器连接。"""
+    rc = main(["doctor"])
+    out = capsys.readouterr().out
+    assert "依赖 yaml" in out
+    assert "依赖 pydantic" in out
+    assert "知识库:" in out
+    assert rc in (0, 1)  # 0=全通过，1=编辑器侧有问题（本测试不依赖编辑器状态）
