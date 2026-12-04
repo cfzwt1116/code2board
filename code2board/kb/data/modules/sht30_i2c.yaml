@@ -15,8 +15,8 @@ evidence:
 
 carrier:
   headers: ["4P 2.54 单排"]
-  query: "SHT30 温湿度模块 I2C"
-  note: M1 先用模块
+  query: "SHT30"
+  note: 检索词要短 —— 实测 "SHT30 温湿度模块 I2C" 命中 0 条，"SHT30" 命中 10 条
 
 chip_level:
   parts:

@@ -29,7 +29,26 @@ try {
 }
 out.total = arr.length;
 
-const cands = arr.filter(d => d.symbolUuid && d.footprintUuid);
+const raw = arr.filter(d => d.symbolUuid && d.footprintUuid);
+
+// 名字必须含核心实体词 —— 实测「继电器 5V」的首位是「隔离电源模块B2405S-2W」，
+// 搜索相关性不可靠，不过滤就会把完全无关的器件放上去。
+const core = String(q).split(" ")[0].toLowerCase();
+out.coreWord = core;
+const named = raw.filter(d => String(d.name || "").toLowerCase().includes(core));
+out.namedCount = named.length;
+if (!named.length) {
+  out.reason = "候选名字都不含核心词 " + core + "（共 " + raw.length + " 个候选）";
+  return out;
+}
+
+// 载板模式优先选"模块/开发板/排针"形态 —— 裸芯片装不进面包板。
+const modScore = (d) => {
+  const n = String(d.name || "").toLowerCase();
+  return /模块|module|开发板|排针|4p|2[.]54/.test(n) ? 2 : 1;
+};
+const cands = named.slice().sort((a, b) => modScore(b) - modScore(a));
+out.mode = cands.length && modScore(cands[0]) === 2 ? "module" : "chip-like";
 if (!cands.length) {
   out.reason = arr.length ? "命中器件都没有符号+封装" : "没有命中任何器件";
   return out;

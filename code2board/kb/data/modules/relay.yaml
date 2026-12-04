@@ -13,7 +13,8 @@ evidence:
 
 carrier:
   headers: ["3P 2.54 或 接线端子"]
-  query: "继电器模块 5V 1路"
+  query: "继电器 5V"
+  note: 检索词越具体命中越少 —— "继电器模块 5V 1路" 命中 0，"继电器 5V" 命中 10
 
 chip_level:
   parts:

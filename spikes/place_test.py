@@ -12,7 +12,7 @@ from code2board.kb.loader import load_module  # noqa: E402
 from code2board.synth.place import place_modules  # noqa: E402
 
 PAGE = "eb0ced0be71dab96"
-MODULES = ["ssd1306_oled_i2c", "button", "led"]
+MODULES = ["sht30_i2c", "dht11", "relay"]
 
 
 def main() -> int:
