@@ -42,3 +42,18 @@ def test_valid_plan_returns_0(capsys):
 
 def test_valid_parse_ioc_returns_0():
     assert main(["parse-ioc", str(IOC)]) == 0
+
+
+def test_vision_without_ioc_prints_warning(capsys):
+    """不带 --ioc 时 MCU 引脚不可识别，必须提示，否则用户会把 0/N 误读成接线全错。"""
+    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    main(["vision", str(obs)])
+    err = capsys.readouterr().err
+    assert "未提供 --ioc" in err
+
+
+def test_vision_with_ioc_has_no_warning(capsys):
+    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    main(["vision", str(obs), "--ioc", str(IOC)])
+    err = capsys.readouterr().err
+    assert "未提供 --ioc" not in err
