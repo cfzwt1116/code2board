@@ -97,11 +97,27 @@ def open_pcb(editor: Editor, pcb_uuid: str) -> dict:
     return doc
 
 
-def import_changes(editor: Editor, schematic_uuid: str, force: bool = True) -> dict:
-    v = editor.invoke(
-        _JS_IMPORT.replace("__ARGS__", json.dumps([schematic_uuid, force])), timeout_ms=180_000
-    )
-    if not isinstance(v, dict) or not v.get("ok") or int(v.get("after") or 0) < 1:
+def import_changes(editor: Editor, schematic_uuid: str, force: bool = True, max_rounds: int = 3) -> dict:
+    """把原理图变更导入 PCB。
+
+    实测（round 76）：**一次 importChanges 可能只导入部分器件** ——
+    原理图有 5 个器件时，第一次只导入 MCU（1 个），再调一次才到 4 个。
+    所以这里循环调用直到器件数稳定。
+    """
+    v: dict = {}
+    last = -1
+    for _ in range(max_rounds):
+        v = editor.invoke(
+            _JS_IMPORT.replace("__ARGS__", json.dumps([schematic_uuid, force])), timeout_ms=180_000
+        )
+        if not isinstance(v, dict):
+            raise EditorError(f"导入 PCB 变更返回异常：{v}")
+        after = int(v.get("after") or 0)
+        if after == last:
+            break
+        last = after
+
+    if not last or last < 1:
         raise EditorError(f"导入 PCB 变更未生效（PCB 上仍没有器件）：{v}")
     return v
 
