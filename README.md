@@ -1,58 +1,107 @@
-# 码到板成 Code2Board
+# code2board · 码到板成
 
-#嘉立创EDA AI生态热身赛
+把 STM32 固件工程和面包板原型，自动转成可直接打样的立创 EDA 工程，
+并用机器校验保证「板上引脚与固件逐一对应（0 差异）」。
 
-> 把已经跑通的固件原型，变成一块可以直接在嘉立创下单的电路板，**原固件 0 行修改就能跑**。
+> 参赛项目 · 立创杯（报名立项中）
+> 目标不是"让 AI 画一块板"，而是**把设计意图变成可审查、可复现、可校验收的工程文件**。
 
-嵌入式开发几乎都是先在开发板上把固件跑通，再画自己的板。码到板成从这个「已经验证过的原型」出发：
+## 当前状态
 
-- **输入**：STM32CubeMX `.ioc` 工程、Arduino/STM32duino 代码，或者面包板照片加代码
-- **输出**：嘉立创EDA专业版工程（DRC 0）、Gerber、BOM、坐标文件
-- **保证**：板上的引脚和固件逐一对应（机器校验 0 差异），固件可以编译通过
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| **M0 技术验证** | 编辑器 API 能力边界（S0–S5 六项） | ✅ 完成，结论见 `docs/S*-实测结论.md` |
+| **M1 主链路** | `.ioc` → 器件 → 引脚契约 → PCB → DRC → 三件导出 | ✅ **端到端跑通**（引脚 6/6） |
+| **M2 知识库** | 9 个模块 + STM32 最小系统模板 + BOM + 冲突机检 | ✅ 完成 |
+| **M3 照片识别** | 面包板观测 → 器件匹配 → 连线校验 | ✅ 本地链路通，待接视觉模型 |
+| **M4/M5** | 大模型意图推断、打磨与提交 | ⚠️ 代码就绪，**待模型 key** |
 
-## 设计原则
+## 五条命令
 
-1. 大模型做决策，规则做把关。大模型负责意图推断（从固件判断外设接了什么模块）、器件选型、布局规划、故障修复和认图；每个决策连同依据写进 `decisions.json`。规则层按决策文件确定性地合成网表并验收，同一输入加同一决策文件，每次得到同一份网表。
-2. 照片只用来提高识别准确度，不是唯一依据。照片不能用时，降级为「代码加手选模块」，照样能出板。
-3. 每一步都有机器可判定的验收：引脚 0 差异、能编译、DRC 0、BOM 有货。
-4. 主链路只用嘉立创EDA官方 CLI（`lceda-pro`，客户端版本 ≥ V4.1.70）。
+```bash
+# 1) 解析 CubeMX 工程
+python -m code2board.cli_main parse-ioc cases\case1_ioc\case1.ioc
 
-## 文档
+# 2) 编辑器侧主链路（需嘉立创EDA 客户端打开着）
+python -m code2board.cli_main run cases\case1_ioc\case1.ioc --page <页uuid>
+#    → 引脚映射 6/6、PCB 导入、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
 
-- [立项说明与目标验收表](docs/立项说明.md)
-- [开发规划](docs/规划.md)
-- [M0 技术验证清单](spikes/README.md)
+# 3) 决策转 BOM（纯本地，不需要编辑器）
+python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip-level]
 
-## 当前进度（M0 技术验证，2026-12-04 起）
+# 4) 面包板观测校验（不调模型）
+python -m code2board.cli_main vision cases\case1_ioc\breadboard.sample.json --ioc cases\case1_ioc\case1.ioc
 
-| 模块 | 状态 |
-|---|---|
-| CubeMX `.ioc` 解析器 → BoardIR | ✅ 完成，有单元测试 |
-| 嘉立创EDA CLI 封装（JSON 外壳解析、session、invoke） | ✅ 完成，doctor 已实测通过（V4.1.126，connected/versionMatch/resultChannel 全 true） |
-| S0 摸底（命令帮助、session、API 全貌内省） | ✅ 完成：117 命名空间 920 方法，见 [S0 技术验证结论](docs/S0-技术验证结论.md) |
-| S1 按 C 号放器件 / 回读引脚 | 🔄 实跑中（`spikes/s1_run.py`） |
-| S2 网络标签 / 网表回读 | ⏳ 待 S1 通过 |
-| S3 原理图 → PCB → 自动布线 | ⏳ 官方通道已确认：`pcb_Document.importAutoRouteSesFile` / `getAutoRouteBoardSources` |
-| S4 DRC / 导出、S5 网表一致性 | ⏳ API 已确认齐全（`pcb_Drc.check`、`getGerberFile/getBomFile/getPickAndPlaceFile`） |
-| 网表合成、模块知识库、PCB、验收、照片识别 | 📅 按计划 M1–M3 |
+# 5) 环境自检
+python -m code2board.cli_main doctor
 
-## 快速开始
-
-```powershell
-pip install -e .[dev]
-pytest
-c2b parse-ioc cases/case1_ioc/case1.ioc     # 查看 .ioc 解析出的引脚占用
-c2b doctor                                  # 检查本机嘉立创EDA CLI 是否可用
+# 测试
+python -m pytest -q    # 83 passed
 ```
 
-## 测试案例
+## 三个案例
 
-| 案例 | 输入 | 状态 |
+| 案例 | 类型 | 关键器件 |
 |---|---|---|
-| case1_ioc | CubeMX `.ioc`：STM32F103 + I2C OLED + SHT30 + USART1 + LED + 按键 | 输入样例已就绪（手写样例，后面换成 CubeMX 实际生成的工程） |
-| case2_arduino | STM32duino 代码：继电器、蜂鸣器、电位器、按键 | 计划中 |
-| case3_photo_exception | 面包板照片加代码，包含模糊照片、未知模块、引脚冲突三种异常 | 计划中 |
+| `cases/case1_ioc` | I2C 组合 | OLED(SSD1306) + SHT30 + 按键 + LED + USB 串口 |
+| `cases/case2_ioc` | 单总线 + 开关类 | DHT11 + 继电器 + 有源蜂鸣器 + LED + USB 串口 |
+| `cases/case3_ioc` | 模拟量 | 电位器(ADC1_IN1) + 串口调试 + LED |
 
-## 许可证
+三个案例的 `.ioc` 都能解析出正确引脚；case1/case2 附带 `decisions.sample.json` 可直接跑 `plan`。
 
-MIT
+## 核心设计
+
+### 1. 引脚契约是唯一真相
+
+```
+.ioc 引脚名  →  符号 pinNumber  →  PCB padNumber
+     PA9           30                pad 30
+```
+
+三层都用稳定接口读取，**不依赖网络名（net）**。这条链在 case1 上实测 **6/6 一致**。
+
+之所以这么设计：编辑器 API 的 `sch_Netlist.pins[].net` 更新不稳定（同一条件两次结果可能不同），
+而引脚编号是静态属性，永远可读。
+
+### 2. 知识库存意图，不存货号
+
+模块 YAML 里只写检索关键词（`query: "0.96 OLED I2C 模块"`），
+运行时用 `lib_Device.search()` 查真实料号，再过符号质量校验。
+理由：手写料号极易出错（曾经把 RP2040 的编号当成 STM32 用），而运行时查还能自然处理缺货。
+
+### 3. 视觉只产出观测
+
+照片识别拆成两段：视觉模型只负责"看到什么"（`ComponentObs` / `WireObs`），
+匹配与校验由知识库完成。匹配不上的器件必须标"待确认"，**不许硬猜**。
+
+## 关键实测结论（别推翻重试）
+
+| 现象 | 真相 |
+|---|---|
+| `importChanges()` 返回 true | 无参时什么都不导入，必须 `(schematicUuid, True)` |
+| `createNetLabel()` 返回 true | 不代表连上引脚 |
+| 创建器件挂死 300 秒 | 没有活动文档，先 `openDocument(page)` |
+| `pinType` 全 `Undefined` 的符号 | 不参与电气网表，选型阶段就该拦 |
+| `createProject` | 云端操作，当前网络下会阻塞数分钟 |
+
+完整清单见 `.dsh-handoff.md`。
+
+## 目录
+
+```
+code2board/
+  ingest/    .ioc 解析
+  eda/       编辑器 API 封装（editor / schematic / pcb / export）
+  verify/    引脚契约、几何推网络
+  synth/     主链流水线、BOM 生成、决策转 BOM
+  kb/        模块与 MCU 知识库（YAML + 加载器 + 选型校验）
+  vision/    面包板观测与匹配
+  agent/     大模型意图推断（待 key）
+cases/       三个案例的 .ioc 与决策样例
+docs/        实测结论、规划、验证清单
+runs/        每次运行的产物（gitignore）
+```
+
+## 许可
+
+内部项目，暂未公开授权。

@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "input_digest": "sha256:case2-sample",
+ "intent": [
+  {
+   "id": "dht1",
+   "module_type": "dht11",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PA0"},
+   "confidence": 0.85,
+   "evidence": [{"source": "ioc:PA0", "quote": "GPIO_Output / DHT"}],
+   "rationale": "PA0 标注 DHT，单总线温湿度典型接法",
+   "needs_confirmation": false
+  },
+  {
+   "id": "relay1",
+   "module_type": "relay",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PB0"},
+   "confidence": 0.85,
+   "evidence": [{"source": "ioc:PB0", "quote": "GPIO_Output / RELAY"}],
+   "rationale": "PB0 标注 RELAY",
+   "needs_confirmation": false
+  },
+  {
+   "id": "beep1",
+   "module_type": "buzzer_active",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PB1"},
+   "confidence": 0.8,
+   "evidence": [{"source": "ioc:PB1", "quote": "GPIO_Output / BEEP"}],
+   "rationale": "PB1 标注 BEEP",
+   "needs_confirmation": false
+  },
+  {
+   "id": "led1",
+   "module_type": "led",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PC13"},
+   "confidence": 0.8,
+   "evidence": [{"source": "ioc:PC13", "quote": "GPIO_Output / LED"}],
+   "rationale": "PC13 标注 LED",
+   "needs_confirmation": false
+  },
+  {
+   "id": "uart1",
+   "module_type": "usb_uart_debug",
+   "bus": "USART1",
+   "address": null,
+   "pins": {"TX": "PA9", "RX": "PA10"},
+   "confidence": 0.75,
+   "evidence": [{"source": "ioc:PA9/PA10", "quote": "USART1_TX / USART1_RX"}],
+   "rationale": "USART1 用于调试输出",
+   "needs_confirmation": false
+  }
+ ]
+}

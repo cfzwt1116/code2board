@@ -1,0 +1,36 @@
+# DHT11 / DHT22 单总线温湿度传感器
+
+id: dht11
+name: DHT11/DHT22 单总线温湿度传感器
+bus: gpio_io
+pins: [GPIO]
+note: 单总线，需 4.7k~10k 上拉到 3V3；主机侧要能切换输入输出（开漏 + 上拉最稳）
+
+evidence:
+  includes: [dht11, DHT11, dht22, DHT22, dht]
+  gpio_labels: [DHT, DHT11, DHT22, TEMP]
+  calls: [DHT_Read, DHT11_Read, dht.read]
+  modes: [GPIO_Output, GPIO_Input]
+
+carrier:
+  headers: ["3P 2.54"]
+  query: "DHT11 温湿度模块"
+
+chip_level:
+  parts:
+    - {role: sensor, query: "DHT11", package_hint: "4 pin 单排", qty: 1}
+    - {role: pullup, value: "4.7k", qty: 1, note: 数据线上拉}
+    - {role: decoupling, value: "100nF", qty: 1}
+  nets:
+    - {name: "+3V3", from: [sensor.vdd, pullup.pin1]}
+    - {name: DHT_DATA, from: [sensor.data, pullup.pin2, mcu.GPIO]}
+    - {name: GND, from: [sensor.gnd]}
+
+limits:
+  supply: [3.0, 5.5]
+  current_ma: 1.5
+  note: DHT11 采样间隔不短于 1 s
+
+checks:
+  - 数据线必须有上拉电阻
+  - 单总线模式下 MCU 引脚需要可切换方向（推挽输出 + 浮空输入）
