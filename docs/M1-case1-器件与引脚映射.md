@@ -67,3 +67,18 @@ schematic 1929d4a4750556fb
    （SWD 的 PA13/PA14 与晶振 PD0/PD1 归最小系统，不打）；
 2. 导入 PCB，读回两侧 net，`pin_contract.compare()` 判 0 差异；
 3. 这段逻辑进 `code2board/synth/`（网表合成）与 `eda/schematic.py`（`attach_net_by_pin_name`）。
+
+## 全链路实测（round 9）：90% 打通
+
+实测结果：
+- 六个引脚全部命中并打标签成功：PA9->30 USART1_TX、PA10->31 USART1_RX、PB6->42 I2C1_SCL、PB7->43 I2C1_SDA、PB12->25 KEY、PC13-TAMPER-RTC->2 LED
+- 48 脚符号完整
+- 导入 PCB：器件数 1 -> 3
+
+唯一遗留：放置后 designator 为 'U?'（未编号），而 netlist 里是 U1/U2/U3，导致 expected 的 ref 对不上，比对报 11 条差异（其中 5 条是上一轮遗留的 SDA_TEST，6 条是 U? 未配对）。
+
+下一轮修法（任选）：
+1. 放置后调用编号 API（查 sch_Document / sch_PrimitiveComponent 的 annotate/modify designator）
+2. 比对时按「含期望网络的那个 ref」配对，不依赖 designator
+3. 直接用 primitiveId <-> netlist props['Unique ID'] 对齐
+
