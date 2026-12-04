@@ -89,8 +89,8 @@ def import_changes(editor: Editor, schematic_uuid: str, force: bool = True) -> d
     v = editor.invoke(
         _JS_IMPORT.replace("__ARGS__", json.dumps([schematic_uuid, force])), timeout_ms=180_000
     )
-    if not isinstance(v, dict) or not v.get("ok") or v.get("after", 0) <= v.get("before", 0):
-        raise EditorError(f"导入 PCB 变更未生效：{v}")
+    if not isinstance(v, dict) or not v.get("ok") or int(v.get("after") or 0) < 1:
+        raise EditorError(f"导入 PCB 变更未生效（PCB 上仍没有器件）：{v}")
     return v
 
 

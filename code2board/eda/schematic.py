@@ -107,13 +107,29 @@ def get_netlist(editor: Editor) -> str:
     return v
 
 
+def _pins_of(comp: dict) -> dict:
+    """netlist 里引脚的容器键名不固定，按结构特征找出来。"""
+    for key in ("pins", "pinsInfo", "pinInfo", "pinsMap"):
+        v = comp.get(key)
+        if isinstance(v, dict) and v and isinstance(next(iter(v.values())), dict):
+            return v
+    for v in comp.values():
+        if isinstance(v, dict) and v:
+            first = next(iter(v.values()))
+            if isinstance(first, dict) and ("net" in first or "number" in first):
+                return v
+    return {}
+
+
 def pin_nets(editor: Editor) -> dict[str, dict[str, str]]:
     """返回 {designator: {pinNumber: net}}，用于与固件/PCB 三向比对。"""
     raw = json.loads(get_netlist(editor))
     out: dict[str, dict[str, str]] = {}
     for ref, comp in (raw.get("components") or {}).items():
+        if not isinstance(comp, dict):
+            continue
         props = comp.get("props") or {}
         name = props.get("Designator") or ref
-        pins = comp.get("pins") or {}
-        out[name] = {str(num): (p.get("net") or "") for num, p in pins.items()}
+        pins = _pins_of(comp)
+        out[name] = {str(num): (p.get("net") or "") for num, p in pins.items() if isinstance(p, dict)}
     return out
