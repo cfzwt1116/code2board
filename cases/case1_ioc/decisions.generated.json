@@ -1,0 +1,89 @@
+{
+ "schema_version": 1,
+ "input_digest": "sha256:fake-e2e",
+ "intent": [
+  {
+   "id": "key1",
+   "module_type": "button",
+   "bus": null,
+   "address": null,
+   "pins": {
+    "GPIO": "PB12"
+   },
+   "confidence": 0.55,
+   "evidence": [
+    {
+     "source": "ioc:PB12",
+     "quote": "pin role"
+    }
+   ],
+   "rationale": "button 占用 {'GPIO': 'PB12'}",
+   "needs_confirmation": true
+  },
+  {
+   "id": "led1",
+   "module_type": "led",
+   "bus": null,
+   "address": null,
+   "pins": {
+    "GPIO": "PC13"
+   },
+   "confidence": 0.8,
+   "evidence": [
+    {
+     "source": "ioc:PC13",
+     "quote": "pin role"
+    }
+   ],
+   "rationale": "led 占用 {'GPIO': 'PC13'}",
+   "needs_confirmation": false
+  },
+  {
+   "id": "oled1",
+   "module_type": "ssd1306_oled_i2c",
+   "bus": "I2C1",
+   "address": "0x3C",
+   "pins": {
+    "SCL": "PB6",
+    "SDA": "PB7"
+   },
+   "confidence": 0.93,
+   "evidence": [
+    {
+     "source": "ioc:PB6",
+     "quote": "pin role"
+    }
+   ],
+   "rationale": "ssd1306_oled_i2c 占用 {'SCL': 'PB6', 'SDA': 'PB7'}",
+   "needs_confirmation": false
+  },
+  {
+   "id": "uart1",
+   "module_type": "usb_uart_debug",
+   "bus": "USART1",
+   "address": null,
+   "pins": {
+    "TX": "PA9",
+    "RX": "PA10"
+   },
+   "confidence": 0.85,
+   "evidence": [
+    {
+     "source": "ioc:PA9",
+     "quote": "pin role"
+    }
+   ],
+   "rationale": "usb_uart_debug 占用 {'TX': 'PA9', 'RX': 'PA10'}",
+   "needs_confirmation": false
+  }
+ ],
+ "made_by": [
+  {
+   "vendor": "fake",
+   "model": "fake-1",
+   "step": "intent",
+   "at": "2026-12-04T19:13:35+00:00"
+  }
+ ],
+ "confirmed_by_user": false
+}
