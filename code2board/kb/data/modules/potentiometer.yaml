@@ -14,7 +14,8 @@ evidence:
 
 carrier:
   headers: ["3P 2.54"]
-  query: "电位器模块 10k"
+  query: "PX9210K"
+  note: 中文"电位器"在器件名里常不出现，改用具体型号（见 docs/知识库检索词规范.md）
 
 chip_level:
   parts:

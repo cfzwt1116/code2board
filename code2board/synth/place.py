@@ -38,7 +38,8 @@ out.coreWord = core;
 const named = raw.filter(d => String(d.name || "").toLowerCase().includes(core));
 out.namedCount = named.length;
 if (!named.length) {
-  out.reason = "候选名字都不含核心词 " + core + "（共 " + raw.length + " 个候选）";
+  out.reason = "候选名字都不含核心词 " + core + "（共 " + raw.length
+    + " 个候选）。建议把知识库 query 改成型号（如 SRD-05VDC / CH340），见 docs/知识库检索词规范.md";
   return out;
 }
 

@@ -13,7 +13,8 @@ evidence:
 
 carrier:
   headers: ["4P 2.54 或 Type-C 座"]
-  query: "CH340 模块 USB 转 TTL"
+  query: "CH340"
+  note: 用芯片型号检索，命中率高且名字一定含核心词
 
 chip_level:
   parts:
