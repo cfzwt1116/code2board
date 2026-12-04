@@ -27,15 +27,48 @@ def _cmd_parse_ioc(args: argparse.Namespace) -> int:
 def _cmd_doctor(_: argparse.Namespace) -> int:
     from code2board.eda.cli import CliError, LcedaCli
 
+    # 1) 本机 Python 侧依赖与知识库（与编辑器无关，先查，失败也要能说清）
+    problems: list[str] = []
+    for mod in ("yaml", "pydantic"):
+        try:
+            __import__(mod)
+            print(f"依赖 {mod}: OK")
+        except ImportError:
+            problems.append(f"缺少 Python 包 {mod}")
+            print(f"依赖 {mod}: 缺失")
+
+    try:
+        from code2board.kb.loader import list_modules, list_mcus
+
+        mods, mcus = list_modules(), list_mcus()
+        print(f"知识库: {len(mods)} 个模块 / {len(mcus)} 个 MCU 模板")
+        if not mods or not mcus:
+            problems.append("知识库为空，检查 code2board/kb/data/")
+    except Exception as e:  # noqa: BLE001
+        problems.append(f"知识库加载失败：{e}")
+        print(f"知识库: 加载失败 {e}")
+
+    # 2) 编辑器侧
     try:
         cli = LcedaCli()
     except CliError as e:
-        print(e)
+        print(f"编辑器: {e}")
+        print(f"\n结论：{len(problems) + 1} 个问题")
         return 2
+
     r = cli.doctor()
-    print(f"可执行文件：{cli.exe}")
+    print(f"\n可执行文件：{cli.exe}")
     print(json.dumps({"ok": r.ok, "value": r.value, "error": r.error}, ensure_ascii=False, indent=2))
-    return 0 if r.ok else 1
+    if not r.ok:
+        problems.append("编辑器连接异常")
+
+    if problems:
+        print("\n需要处理：")
+        for p in problems:
+            print(f"  - {p}")
+        return 1
+    print("\n结论：环境自检通过")
+    return 0
 
 
 def _cmd_intent(args: argparse.Namespace) -> int:
