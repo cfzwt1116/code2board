@@ -212,7 +212,22 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(func=_cmd_vision)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except FileNotFoundError as e:
+        print(f"文件不存在：{e.filename}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("已中断", file=sys.stderr)
+        return 130
+    except Exception as e:  # noqa: BLE001
+        # 输入格式问题（无效 .ioc / decisions 字段缺失）与编辑器侧失败都走这里，
+        # 给出单行可读信息而不是 traceback
+        name = type(e).__name__
+        if name in {"ValueError", "ValidationError", "EditorError", "EditorSessionError"}:
+            print(f"错误：{e}", file=sys.stderr)
+            return 2
+        raise
 
 
 if __name__ == "__main__":
