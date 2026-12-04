@@ -221,7 +221,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     try:
-        return args.func(args)
+        rc = args.func(args)
+        # 部分命令历史上返回 None，统一成 0，避免 CI/脚本判断返回码时踩坑
+        return 0 if rc is None else rc
     except FileNotFoundError as e:
         print(f"文件不存在：{e.filename}", file=sys.stderr)
         return 2
