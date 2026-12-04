@@ -1,4 +1,4 @@
-﻿"""原理图操作：打开页、按 C 号放器件、读引脚、打网络标签、读网表。
+"""原理图操作：打开页、按 C 号放器件、读引脚、打网络标签、读网表。
 
 实测要点（docs/S1-S2-实测结论.md）：
 - 必须先 openDocument(page)，否则写操作无限挂起；
@@ -49,7 +49,9 @@ _JS_WIRE = """
 const [cid, pinNumber, net, span] = __ARGS__;
 const pins = await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(cid);
 if (!pins) return { error: "器件不存在" };
+const norm = (s) => String(s).split("-")[0];
 const p = pins.find(x => String(x.pinName) === String(pinNumber))
+       || pins.find(x => norm(x.pinName) === String(pinNumber))
        || pins.find(x => String(x.pinNumber) === String(pinNumber));
 if (!p) return { error: "引脚不存在 " + pinNumber };
 const dx = { 0: -1, 1: 0, 2: 1, 3: 0 }[p.rotation] ?? -1;
