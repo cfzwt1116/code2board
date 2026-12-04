@@ -1,0 +1,44 @@
+"""CLI 错误路径测试：验证返回码与可读提示（不依赖编辑器）。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from code2board.cli_main import main
+
+IOC = Path(r"D:\code2board\cases\case1_ioc\case1.ioc")
+DEC = Path(r"D:\code2board\cases\case1_ioc\decisions.sample.json")
+
+
+def test_missing_file_returns_2(capsys):
+    rc = main(["parse-ioc", "definitely-not-here.ioc"])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "文件不存在" in err
+    assert "Traceback" not in err
+
+
+def test_invalid_ioc_returns_2(tmp_path, capsys):
+    bad = tmp_path / "bad.ioc"
+    bad.write_text("File.Version=6\n", encoding="utf-8")
+    rc = main(["parse-ioc", str(bad)])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "不是有效的 .ioc" in err
+
+
+def test_missing_decisions_returns_2(capsys):
+    rc = main(["plan", "no-such-decisions.json"])
+    assert rc == 2
+    assert "文件不存在" in capsys.readouterr().err
+
+
+def test_valid_plan_returns_0(capsys):
+    rc = main(["plan", str(DEC)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "BOM" in out
+
+
+def test_valid_parse_ioc_returns_0():
+    assert main(["parse-ioc", str(IOC)]) == 0
