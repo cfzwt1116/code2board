@@ -141,11 +141,17 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
     res.pin_summary = summary(entries)
     assert_complete(entries)
 
-    # 5) DRC
+    # 5) 板框检查（无板框时 DRC/自动布线结果不可靠）
+    if not pcb.has_outline(editor):
+        res.warnings.append(
+            "PCB 没有板框：请先在 GUI 里画板框（API 侧无法创建），否则 DRC 与自动布线结果不可靠"
+        )
+
+    # 6) DRC
     _, drc = pcb.drc_clean(editor)
     res.drc_total = drc.get("totalCount")
 
-    # 6) 导出
+    # 7) 导出
     if do_export:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         out_dir = Path(art_dir) if art_dir else Path(r"D:\code2board\runs") / stamp

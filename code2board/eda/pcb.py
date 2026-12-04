@@ -143,3 +143,19 @@ def drc_clean(editor: Editor) -> tuple[bool, dict]:
 
 def save(editor: Editor) -> bool:
     return bool(editor.invoke("return await eda.pcb_Document.save();"))
+
+
+def outline_count(editor: Editor) -> int:
+    """板框图元数量（折线 + 区域）。实测：板框只能 GUI 手工创建，API 侧 5 种调用均失败。"""
+    v = editor.invoke(
+        "const p = (await eda.pcb_PrimitivePolyline.getAll()) || [];"
+        "const r = (await eda.pcb_PrimitiveRegion.getAll()) || [];"
+        "return { p: p.length, r: r.length };"
+    )
+    if not isinstance(v, dict):
+        return 0
+    return int(v.get("p") or 0) + int(v.get("r") or 0)
+
+
+def has_outline(editor: Editor) -> bool:
+    return outline_count(editor) > 0
