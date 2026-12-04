@@ -38,6 +38,30 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
     return 0 if r.ok else 1
 
 
+def _cmd_intent(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from code2board.agent.intent import IntentError, run_intent
+    from code2board.agent.models import ModelRefused, ModelUnavailable, load_model
+
+    try:
+        model = load_model(args.model)
+        d = run_intent(Path(args.ioc), Path(args.src), model)
+    except (ModelUnavailable, ModelRefused, IntentError) as e:
+        print(f"停止：{e}")
+        return 3
+    out = Path(args.out)
+    d.save(out)
+    print(f"模型：{d.made_by[0].vendor}/{d.made_by[0].model}    决策摘要：{d.content_digest()[:12]}")
+    for m in d.intent:
+        flag = "  ⚠ 待确认" if m.needs_confirmation else ""
+        pins = " ".join(f"{k}={v}" for k, v in m.pins.items())
+        addr = f" @{m.address}" if m.address else ""
+        print(f"  {m.id:<8} {m.module_type:<20} {m.bus or '':<6}{addr:<7} {pins}  ({m.confidence:.2f}){flag}")
+    print(f"已写入 {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -51,6 +75,13 @@ def main(argv: list[str] | None = None) -> int:
 
     d = sub.add_parser("doctor", help="检查嘉立创EDA CLI 是否可用")
     d.set_defaults(func=_cmd_doctor)
+
+    i = sub.add_parser("intent", help="大模型读固件，推断每个引脚接了什么模块，写出 decisions.json")
+    i.add_argument("--ioc", required=True)
+    i.add_argument("--src", required=True, help="固件工程根目录")
+    i.add_argument("--model", required=True, help="厂商名，见 code2board/agent/vendors.toml")
+    i.add_argument("--out", default="decisions.json")
+    i.set_defaults(func=_cmd_intent)
 
     args = parser.parse_args(argv)
     return args.func(args)

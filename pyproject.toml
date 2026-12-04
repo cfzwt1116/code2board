@@ -7,18 +7,22 @@ name = "code2board"
 version = "0.0.1"
 description = "码到板成：把已经跑通的固件原型变成可量产的嘉立创EDA电路板 #嘉立创EDA AI生态热身赛"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = ["pydantic>=2.5"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+models = ["anthropic", "openai"]
 
 [project.scripts]
 c2b = "code2board.cli_main:main"
 
 [tool.setuptools.packages.find]
 include = ["code2board*"]
+
+[tool.setuptools.package-data]
+code2board = ["agent/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

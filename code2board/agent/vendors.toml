@@ -1,0 +1,74 @@
+# 模型厂商配置。
+# - api_key_env：存放密钥的环境变量名（密钥本身只放环境变量或 .env，绝不入库）
+# - model：留空时必须用环境变量 C2B_MODEL_<名字大写> 指定，例如 C2B_MODEL_DEEPSEEK
+#   具体模型名以各厂商控制台为准，验证时会连同版本一起记录到运行记录里
+# - base_url：OpenAI 兼容接口地址，以各厂商官方文档为准
+
+[anthropic]
+kind = "anthropic"
+api_key_env = "ANTHROPIC_API_KEY"
+model = "claude-opus-5-5"
+vision = true
+
+[openai]
+kind = "openai_compat"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+model = ""
+vision = true
+
+[gemini]
+kind = "openai_compat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+api_key_env = "GEMINI_API_KEY"
+model = ""
+vision = true
+
+[deepseek]
+kind = "openai_compat"
+base_url = "https://api.deepseek.com"
+api_key_env = "DEEPSEEK_API_KEY"
+model = ""
+vision = false  # 接入时确认官方 API 是否支持图片
+
+[qwen]
+kind = "openai_compat"
+base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+api_key_env = "DASHSCOPE_API_KEY"
+model = ""
+vision = true
+
+[glm]
+kind = "openai_compat"
+base_url = "https://open.bigmodel.cn/api/paas/v4/"
+api_key_env = "ZHIPUAI_API_KEY"
+model = ""
+vision = true
+
+[kimi]
+kind = "openai_compat"
+base_url = "https://api.moonshot.cn/v1"
+api_key_env = "MOONSHOT_API_KEY"
+model = ""
+vision = true
+
+[doubao]
+kind = "openai_compat"
+base_url = "https://ark.cn-beijing.volces.com/api/v3"
+api_key_env = "ARK_API_KEY"
+model = ""
+vision = true
+
+[minimax]
+kind = "openai_compat"
+base_url = "https://api.minimaxi.com/v1"
+api_key_env = "MINIMAX_API_KEY"
+model = ""
+vision = true
+
+[hunyuan]
+kind = "openai_compat"
+base_url = "https://api.hunyuan.cloud.tencent.com/v1"
+api_key_env = "HUNYUAN_API_KEY"
+model = ""
+vision = true
