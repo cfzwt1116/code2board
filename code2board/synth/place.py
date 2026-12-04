@@ -63,12 +63,20 @@ out.deviceName = dev.name || null;
 // 幂等：页上已有同一料号就跳过（重复跑 c2b run 不累积器件）
 // 用 supplierId（C 号）或 manufacturerId 精确匹配 —— name 是模板串 "={Manufacturer Part}"，不可用
 const allNow = (await eda.sch_PrimitiveComponent.getAll()) || [];
-// 用供应商料号（C 号）精确匹配 —— lib_Device.search() 与 getAll() 两侧都有 supplierId，
-// 是唯一稳定标识（name 在 getAll() 里是模板串 "={Manufacturer Part}"，subPartName 命名也不一致）
+// 幂等匹配两个键（实测 round 79-80）：
+//  1) supplierId（C 号）：两侧都有时最可靠
+//  2) footprintName vs subPartName：页上 subPartName 形如 "<footprintName>.1"，
+//     对没有 C 号的器件（如 OLED 模块）这是唯一可用标识
+//     —— 注意 symbol.uuid 在页上是实例 uuid，与 search 的 symbolUuid 不同，不能用
 const devCid = String(dev.supplierId || "").toLowerCase();
-const dup = devCid === "" ? null : allNow.find(
-  c => String(c.supplierId || "").toLowerCase() === devCid
-);
+const devFp = String(dev.footprintName || "").toLowerCase();
+const dup = allNow.find(c => {
+  const cid = String(c.supplierId || "").toLowerCase();
+  const sub = String(c.subPartName || "").toLowerCase();
+  if (devCid !== "" && cid !== "" && cid === devCid) return true;
+  if (devFp !== "" && sub !== "" && sub.startsWith(devFp)) return true;
+  return false;
+});
 if (dup) {
   out.ok = true;
   out.skipped = true;
