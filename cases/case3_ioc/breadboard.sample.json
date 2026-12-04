@@ -1,0 +1,13 @@
+{
+ "image_digest": "sha256:sample-breadboard-case3",
+ "components": [
+  {"label": "POT", "kind_hint": "蓝色旋钮电位器 3296", "pins_text": ["VCC", "WIPER", "GND"], "confidence": 0.8},
+  {"label": "LED", "kind_hint": "红色指示灯", "pins_text": ["GPIO", "GND"], "confidence": 0.75}
+ ],
+ "wires": [
+  {"from_label": "POT.WIPER", "to_label": "PA1", "confidence": 0.85},
+  {"from_label": "POT.VCC", "to_label": "3V3", "confidence": 0.7},
+  {"from_label": "LED.GPIO", "to_label": "PC13", "confidence": 0.75}
+ ],
+ "warnings": ["电位器两端接电源与地的两根线颜色相同，需人工复核"]
+}

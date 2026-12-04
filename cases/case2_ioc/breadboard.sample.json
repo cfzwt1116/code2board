@@ -1,0 +1,17 @@
+{
+ "image_digest": "sha256:sample-breadboard-case2",
+ "components": [
+  {"label": "DHT11", "kind_hint": "四针蓝色小板 温湿度", "pins_text": ["VCC", "DATA", "GND"], "confidence": 0.85},
+  {"label": "RELAY", "kind_hint": "继电器模块 蓝色 带光耦", "pins_text": ["VCC", "IN", "GND"], "confidence": 0.8},
+  {"label": "BEEP", "kind_hint": "黑色圆柱蜂鸣器", "pins_text": ["VCC", "IO", "GND"], "confidence": 0.7},
+  {"label": "LED", "kind_hint": "红色指示灯", "pins_text": ["GPIO", "GND"], "confidence": 0.75}
+ ],
+ "wires": [
+  {"from_label": "DHT11.DATA", "to_label": "PA0", "confidence": 0.85},
+  {"from_label": "RELAY.IN", "to_label": "PB0", "confidence": 0.8},
+  {"from_label": "BEEP.IO", "to_label": "PB1", "confidence": 0.7},
+  {"from_label": "LED.GPIO", "to_label": "PC13", "confidence": 0.75},
+  {"from_label": "RELAY.VCC", "to_label": "5V", "confidence": 0.6}
+ ],
+ "warnings": ["继电器供电走 5V，照片上看不清是否与 MCU 共地"]
+}

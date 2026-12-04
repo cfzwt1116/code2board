@@ -124,7 +124,7 @@ def _cmd_vision(args: argparse.Namespace) -> int:
     library = [load_module(m) for m in list_modules()]
     mcu = load_mcu(args.mcu)
 
-    known = set(mcu.system_pins)
+    known = set(mcu.system_pins) | {"3V3", "5V", "GND", "VIN", "VCC", "VDD", "VSS"}
     if args.ioc:
         from code2board.ingest.ioc_parser import parse_ioc
 
