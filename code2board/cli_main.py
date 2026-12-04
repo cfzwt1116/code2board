@@ -130,6 +130,14 @@ def _cmd_vision(args: argparse.Namespace) -> int:
         from code2board.ingest.ioc_parser import parse_ioc
 
         known |= {p.pin for p in parse_ioc(_Path(args.ioc)).pins}
+    else:
+        # 没有 .ioc 就不知道 MCU 实际用了哪些引脚，所有连线都会判"端点未知"，
+        # 看起来像连线全错。这里必须先说清前提。
+        print(
+            "提示：未提供 --ioc，MCU 引脚无法识别，所有连线都会被判「端点未知」；"
+            "连线校验结果不可用于判断接线对错。",
+            file=sys.stderr,
+        )
 
     plan = review(obs, library, known)
     print(summarize(plan))
