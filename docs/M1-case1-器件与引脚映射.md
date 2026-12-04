@@ -120,3 +120,19 @@ schematic 1929d4a4750556fb
 
 下一轮第一步：打印 C8734 的 PB6 引脚详情（rotation / x / y / pinLength），四方向都试一遍哪个能进网表，把方向规则坐实。
 
+
+## round 13：四方向实验——方向也不是原因
+
+C8734 的 PB6: x=785 y=455 rotation=0 pinLength=10（与 C2040 的 rotation 完全一致）。
+四个方向各打一个新网络名并读网表：
+- N_left  (775,455) created=true  inNetlist=0
+- N_right (795,455) created=false inNetlist=0
+- N_up    (785,445) created=false inNetlist=0
+- N_down  (785,465) created=false inNetlist=0
+
+结论：锚点方向不是原因。left 能创建（与 C2040 当年成功的位置同型），但同样不进网表。
+
+新的最强怀疑点：**引脚自身的连接属性**。引脚对象里带 noConnected 与 pinType 字段，若 PB6 的 noConnected=true（或被标成电源/非连接类型），标签连上也进不了网表。
+
+下一轮第一步：打印 C8734 PB6 与 C2040 对应引脚的 noConnected / pinType / pinShape 做对照。
+
