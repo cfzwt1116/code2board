@@ -57,3 +57,9 @@ def test_vision_with_ioc_has_no_warning(capsys):
     main(["vision", str(obs), "--ioc", str(IOC)])
     err = capsys.readouterr().err
     assert "未提供 --ioc" not in err
+
+
+def test_vision_unresolved_returns_5():
+    """样本里有待确认器件与 BAD 连线 -> 返回 5（表示待人工确认，不是崩溃）。"""
+    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    assert main(["vision", str(obs), "--ioc", str(IOC)]) == 5
