@@ -82,13 +82,14 @@ def run_ioc(
     page_uuid: str | None = None,
     art_dir: str | Path | None = None,
     do_export: bool = True,
+    editor: Editor | None = None,
 ) -> RunResult:
     ioc_path = Path(ioc_path)
     ir = parse_ioc(ioc_path)
     firmware_pins = [(p.pin, p.label or p.signal) for p in ir.pins if p.kind not in SKIP_KINDS]
 
     res = RunResult(ioc=str(ioc_path), mcu_lcsc=mcu_lcsc)
-    editor = Editor()
+    editor = editor or Editor()
 
     # 1) 打开原理图页
     res.page_uuid = _activate_page(editor, page_uuid)
