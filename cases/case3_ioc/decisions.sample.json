@@ -1,0 +1,39 @@
+{
+ "schema_version": 1,
+ "input_digest": "sha256:case3-sample",
+ "intent": [
+  {
+   "id": "pot1",
+   "module_type": "potentiometer",
+   "bus": "ADC1",
+   "address": null,
+   "pins": {"ADC": "PA1"},
+   "confidence": 0.86,
+   "evidence": [{"source": "ioc:PA1", "quote": "ADC1_IN1 / IN1-Single-Ended"}],
+   "rationale": "PA1 配置为 ADC1_IN1 单端输入，典型电位器分压",
+   "needs_confirmation": false
+  },
+  {
+   "id": "uart1",
+   "module_type": "usb_uart_debug",
+   "bus": "USART1",
+   "address": null,
+   "pins": {"TX": "PA9", "RX": "PA10"},
+   "confidence": 0.78,
+   "evidence": [{"source": "ioc:PA9/PA10", "quote": "USART1_TX / USART1_RX"}],
+   "rationale": "USART1 用于输出采集到的电压值",
+   "needs_confirmation": false
+  },
+  {
+   "id": "led1",
+   "module_type": "led",
+   "bus": null,
+   "address": null,
+   "pins": {"GPIO": "PC13"},
+   "confidence": 0.8,
+   "evidence": [{"source": "ioc:PC13", "quote": "GPIO_Output / LED"}],
+   "rationale": "PC13 标注 LED",
+   "needs_confirmation": false
+  }
+ ]
+}
