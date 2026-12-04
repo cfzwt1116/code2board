@@ -86,6 +86,7 @@ python -m pytest -q    # 83 passed
 | 引脚契约校验 | ✅ | `.ioc → pinNumber → padNumber` |
 | 导入 PCB / 自动布局 / DRC | ✅ | `autoLayout` 实测 16 元件 9.3 秒 |
 | 三件导出 | ✅ | Gerber / BOM / 坐标 |
+| **可制造性检查（DFM）** | ❌ **本版本不可用** | 社区版限制（`NOT_PRIVATE`），见 `docs/DFM不可用.md` |
 | **画板框** | ❌ **必须人工** | API 六种形态全失败，见 `docs/板框API最终结论.md` |
 | **自动布线** | ⚠️ 待板框 | `autoRouting` 可调，但无板框时 `duration=0` 立即返回 |
 | **意图推断** | ⚠️ 待 key | 代码零依赖就绪，缺 `DEEPSEEK_API_KEY` |
