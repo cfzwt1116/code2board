@@ -28,9 +28,12 @@
 | 模块 | 状态 |
 |---|---|
 | CubeMX `.ioc` 解析器 → BoardIR | ✅ 完成，有单元测试 |
-| 嘉立创EDA CLI 封装（JSON 外壳解析、invoke） | ✅ 基础完成，会话参数待 S0 实机确认 |
-| S0 实机摸底脚本（命令帮助、API 方法内省） | ✅ 已写好，等客户端安装后运行 |
-| S1–S5 技术验证 | ⏳ 待客户端安装后进行，见 [spikes/README.md](spikes/README.md) |
+| 嘉立创EDA CLI 封装（JSON 外壳解析、session、invoke） | ✅ 完成，doctor 已实测通过（V4.1.126，connected/versionMatch/resultChannel 全 true） |
+| S0 摸底（命令帮助、session、API 全貌内省） | ✅ 完成：117 命名空间 920 方法，见 [S0 技术验证结论](docs/S0-技术验证结论.md) |
+| S1 按 C 号放器件 / 回读引脚 | 🔄 实跑中（`spikes/s1_run.py`） |
+| S2 网络标签 / 网表回读 | ⏳ 待 S1 通过 |
+| S3 原理图 → PCB → 自动布线 | ⏳ 官方通道已确认：`pcb_Document.importAutoRouteSesFile` / `getAutoRouteBoardSources` |
+| S4 DRC / 导出、S5 网表一致性 | ⏳ API 已确认齐全（`pcb_Drc.check`、`getGerberFile/getBomFile/getPickAndPlaceFile`） |
 | 网表合成、模块知识库、PCB、验收、照片识别 | 📅 按计划 M1–M3 |
 
 ## 快速开始
