@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from code2board.eda.editor import Editor, EditorError
 from code2board.kb.loader import ModuleSpec
+from code2board.kb.voltage import check_device_voltage
 
 _JS_PLACE_ONE = """
 const [q, x, y] = __ARGS__;
@@ -90,6 +91,7 @@ class Placement:
     ok: bool = False
     reason: str = ""
     candidates: list | None = None
+    warnings: list | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -102,6 +104,7 @@ class Placement:
             "ok": self.ok,
             "reason": self.reason,
             "candidates": self.candidates or [],
+            "warnings": self.warnings or [],
         }
 
 
@@ -133,7 +136,15 @@ def place_module(editor: Editor, spec: ModuleSpec, x: int, y: int) -> Placement:
         ok=bool(v.get("ok")),
         reason=v.get("reason") or ("" if v.get("ok") else "未知原因"),
         candidates=v.get("candidates"),
+        warnings=_voltage_warnings(v.get("deviceName"), spec),
     )
+
+
+def _voltage_warnings(device_name: str | None, spec: ModuleSpec) -> list[str]:
+    """器件名里的电压与知识库 limits.supply 比对（判不了就不报）。"""
+    supply = (spec.limits or {}).get("supply")
+    warn = check_device_voltage(device_name or "", supply)
+    return [warn] if warn else []
 
 
 def place_modules(editor: Editor, specs: list[ModuleSpec], **grid_kw) -> list[Placement]:
