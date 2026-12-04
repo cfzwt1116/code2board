@@ -93,3 +93,18 @@ schematic 1929d4a4750556fb
 
 下一轮第一步：打标签后调 sch_Document.save()，再读网表；若仍为空，改为在已保存的页上操作（避免每次新建页）。
 
+
+## round 11：save 假设被证伪
+
+决定性实验（spikes/save_test.py）在新建页 b2028da08f549843 上：
+- createNetLabel 返回 true（tagOk），save 返回 true
+- 读网表找 I2C1_SCL：save 前 0 次，save 后仍 0 次
+
+结论：**不是未保存的问题**。新建页上的标签不会进入 sch_Netlist。
+
+对比事实：上一轮 SDA_TEST 成功进网表，是在工程初始页 eb0ced0be71dab96（C2040/RP2040）上做的。
+
+推断：网表只统计既有/主原理图页，createSchematicPage 新建的页可能未注册进 board 的页集合。
+
+下一轮验证：直接在**旧页 eb0ced0be71dab96** 上放 C8734 + 打 PB6->I2C1_SCL，看是否进网表。若进，则固定用既有页，放弃每次新建页的做法。
+
