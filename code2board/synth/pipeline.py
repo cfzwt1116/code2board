@@ -21,6 +21,7 @@ from code2board.eda import export, pcb, schematic
 from code2board.eda.editor import Editor, EditorError
 from code2board.ingest.ioc_parser import parse_ioc
 from code2board.ir import PinKind
+from code2board.kb.select import has_electrical_types
 from code2board.verify.pin_mapping import assert_complete, build_mapping, summary
 
 SKIP_KINDS = {PinKind.DEBUG, PinKind.OSCILLATOR}
@@ -109,6 +110,10 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
     comp_id, pins = sch_comp
     res.sch_designator = next((c["des"] for c in comps or [] if c["id"] == comp_id), None)
     symbol_pins = {str(p["pinName"]): str(p["pinNumber"]) for p in pins}
+    if not has_electrical_types(pins):
+        res.warnings.append(
+            "符号 pinType 全 Undefined：引脚映射契约可用，但自动连线/网表校验不可用"
+        )
 
     # 3) PCB 侧焊盘
     boards = pcb.list_boards(editor)

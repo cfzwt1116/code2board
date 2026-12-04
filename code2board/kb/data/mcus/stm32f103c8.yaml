@@ -1,0 +1,59 @@
+# STM32F103C8T6（LQFP48）最小系统模板
+#
+# 设计约定：
+# - 引脚一律用**符号引脚名**（PD0 / NRST / BOOT0 …），运行时由 pin_mapping.match_symbol_pin
+#   映射成 pinNumber，避免手工维护编号表。
+# - 本模板只声明「最小系统必须有的东西」，用户外设由 modules/*.yaml 追加。
+# - C 号为立创编号；pinType 校验见 code2board/kb/select.py。
+
+part: STM32F103C8T6
+lcsc: C8734
+package: LQFP48
+supply_voltage: [3.0, 3.6]
+clock:
+  hse: 8MHz
+  hse_load_pF: 20
+
+# 供电与去耦
+power:
+  - net: +3V3
+    pins: [VBAT, VDD_1, VDD_2, VDD_3, VDDA]
+    decoupling: 100nF each
+  - net: GND
+    pins: [VSS_1, VSS_2, VSS_3, VSSA]
+
+# 复位
+reset:
+  pin: NRST
+  circuit:
+    - 10k 上拉到 +3V3
+    - 100nF 到 GND
+  note: 预留 SWD 烧录，不做独立复位按键（可选）
+
+# 启动配置
+boot:
+  pin: BOOT0
+  strap: 10k 下拉到 GND      # 从 Flash 启动
+
+# 调试口
+debug:
+  protocol: SWD
+  pins: [PA13, PA14]         # SWDIO / SWCLK
+  note: SWD 引脚不分配给用户外设
+
+# 外部晶振
+oscillator:
+  pins: [PD0, PD1]           # OSC_IN / OSC_OUT
+  note: 晶振脚不分配给用户外设
+
+# 下载/供电接口
+connector:
+  type: Type-C 16P
+  functions: [USB 5V 供电, 可选 USB D+ / D- 到 PA12 / PA11]
+  ldo: ME6211C33M5G          # 5V → 3.3V，500mA
+
+# 机检规则（pipeline 会逐条执行）
+checks:
+  - 所有 power 引脚必须在 PCB 上存在
+  - debug / oscillator 引脚不得被用户模块占用
+  - BOOT0 必须有确定的电平（不得悬空）
