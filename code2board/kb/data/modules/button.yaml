@@ -14,7 +14,7 @@ evidence:
 
 carrier:
   headers: ["3P 或 4P 2.54"]
-  query: "按键模块 轻触"
+  query: "按键"
   note: M1 先用模块
 
 chip_level:
