@@ -1,4 +1,4 @@
-"""原理图操作：打开页、按 C 号放器件、读引脚、打网络标签、读网表。
+﻿"""原理图操作：打开页、按 C 号放器件、读引脚、打网络标签、读网表。
 
 实测要点（docs/S1-S2-实测结论.md）：
 - 必须先 openDocument(page)，否则写操作无限挂起；
@@ -45,18 +45,35 @@ return pins.map(p => ({ primitiveId: p.primitiveId, pinNumber: p.pinNumber, pinN
                         pinType: p.pinType, noConnected: p.noConnected }));
 """
 
-_JS_NETLABEL = """
-const [cid, pinNumber, net] = __ARGS__;
+_JS_WIRE = """
+const [cid, pinNumber, net, span] = __ARGS__;
 const pins = await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(cid);
 if (!pins) return { error: "器件不存在" };
-const p = pins.find(x => String(x.pinNumber) === String(pinNumber));
+const p = pins.find(x => String(x.pinName) === String(pinNumber))
+       || pins.find(x => String(x.pinNumber) === String(pinNumber));
 if (!p) return { error: "引脚不存在 " + pinNumber };
 const dx = { 0: -1, 1: 0, 2: 1, 3: 0 }[p.rotation] ?? -1;
 const dy = { 0: 0, 1: -1, 2: 0, 3: 1 }[p.rotation] ?? 0;
 const L = p.pinLength || 10;
-const r = await eda.sch_PrimitiveAttribute.createNetLabel(p.x + dx * L, p.y + dy * L, net);
-return { ok: !!r, anchor: [p.x + dx * L, p.y + dy * L], rotation: p.rotation };
+const x1 = p.x + dx * L, y1 = p.y + dy * L;
+const x2 = p.x + dx * L * (1 + (span || 2)), y2 = p.y + dy * L * (1 + (span || 2));
+const w = await eda.sch_PrimitiveWire.create([x1, y1, x2, y2], net);
+return { ok: !!w, line: [x1, y1, x2, y2], net: net, pinName: p.pinName,
+         pinNumber: String(p.pinNumber), rotation: p.rotation };
 """
+
+
+def attach_net(editor: Editor, comp_id: str, pin: str, net: str, span: int = 2) -> dict:
+    """用 Wire 建立电气连接并写入网名（NetLabel 在 Undefined 引脚类型上不生效）。"""
+    v = editor.invoke(_JS_WIRE.replace("__ARGS__", json.dumps([comp_id, pin, net, span])))
+    if not isinstance(v, dict) or not v.get("ok"):
+        raise EditorError(f"连线失败 pin={pin} net={net}：{v}")
+    return v
+
+
+def attach_net_by_pin_name(editor: Editor, comp_id: str, ir_pin: str, net: str) -> dict:
+    """按 .ioc 的引脚名（PA9 / PC13）匹配符号引脚后连线。"""
+    return attach_net(editor, comp_id, ir_pin, net)
 
 
 def list_pages(editor: Editor) -> list[dict]:
@@ -93,11 +110,6 @@ def read_pins(editor: Editor, comp_id: str) -> list[dict]:
     return v or []
 
 
-def attach_net(editor: Editor, comp_id: str, pin_number: str, net: str) -> dict:
-    v = editor.invoke(_JS_NETLABEL.replace("__ARGS__", json.dumps([comp_id, pin_number, net])))
-    if not isinstance(v, dict) or not v.get("ok"):
-        raise EditorError(f"打网络标签失败 pin={pin_number} net={net}：{v}")
-    return v
 
 
 def get_netlist(editor: Editor) -> str:
