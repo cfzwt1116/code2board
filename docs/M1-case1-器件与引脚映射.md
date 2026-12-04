@@ -136,3 +136,16 @@ C8734 的 PB6: x=785 y=455 rotation=0 pinLength=10（与 C2040 的 rotation 完�
 
 下一轮第一步：打印 C8734 PB6 与 C2040 对应引脚的 noConnected / pinType / pinShape 做对照。
 
+
+## round 14：找到唯一显著差异——C8734 的 pinType 全是 Undefined
+
+同页对照（spikes/pin_props.py）：
+- C2040（U1, 57 脚）: pinType = BI 51 / OUT 2 / IN 2 / Undefined 2，noConnected 全 false
+- C8734（U6, 48 脚）: pinType = **Undefined 48**（全部未定义），noConnected 全 false
+
+两个器件 noConnected 都是 false，所以不是「引脚被标为不连接」。**唯一显著差异是引脚电气类型全部未定义**。
+
+推断：符号引脚类型 Undefined 时，网络标签可能不被识别为有效连接端点——这能解释「createNetLabel 返回 true、锚点位置与成功案例同型，但网表为空」。
+
+下一轮第一步：换 C8734 的其它变体符号验证（search 结果里还有 C9900100366 / C9900088487 / C9900101806），或直接用 lib_Symbol 放符号而不是 device。若换符号后网表能进，则坐实是符号质量问题，需在器件选型环节过滤 pinType 全 Undefined 的符号。
+
