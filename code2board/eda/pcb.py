@@ -1,0 +1,145 @@
+"""PCB 操作：打开、导入原理图变更、读焊盘网表、画线、DRC、导出。
+
+实测要点（docs/S3-实测结论.md、S4-实测结论.md）：
+- importChanges() 无参返回 true 但**什么都不导入**，必须传 (schematicUuid, force=true)；
+- 焊盘字段带 net，可与原理图 net 做三向比对；
+- DRC 判定看 getDrcResult().totalCount === 0；
+- 布线退路是逐条 pcb_PrimitiveLine.create(net, layer, x1,y1,x2,y2, width)。
+"""
+
+from __future__ import annotations
+
+import json
+
+from code2board.eda.editor import Editor, EditorError
+
+_JS_LIST = """
+const out = [];
+try {
+  const boards = await eda.dmt_Board.getAllBoardsInfo();
+  for (const b of (boards || [])) {
+    const pcb = b.pcb || {};
+    const sch = b.schematic || {};
+    out.push({ boardUuid: b.uuid, boardName: b.name, pcbUuid: pcb.uuid, pcbName: pcb.name,
+               schematicUuid: sch.uuid, schematicName: sch.name });
+  }
+} catch (e) { return { error: String((e && e.message) || e) }; }
+return out;
+"""
+
+_JS_OPEN = """
+const uuid = __UUID__;
+await eda.dmt_EditorControl.openDocument(uuid);
+const c = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+return c === undefined ? null : c;
+"""
+
+_JS_IMPORT = """
+const [schUuid, force] = __ARGS__;
+const before = (await eda.pcb_PrimitiveComponent.getAll() || []).length;
+const ok = await eda.pcb_Document.importChanges(schUuid, force);
+await new Promise(r => setTimeout(r, 1500));
+const after = (await eda.pcb_PrimitiveComponent.getAll() || []).length;
+return { ok: !!ok, before, after };
+"""
+
+_JS_PAD_NETS = """
+const comps = await eda.pcb_PrimitiveComponent.getAll() || [];
+const out = [];
+for (const c of comps) {
+  const pads = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.primitiveId) || [];
+  out.push({ primitiveId: c.primitiveId, designator: c.designator || null, layer: c.layer,
+             pads: pads.map(p => ({ padNumber: p.padNumber, net: p.net || "", x: p.x, y: p.y, layer: p.layer })) });
+}
+return out;
+"""
+
+_JS_LINE = """
+const [net, layer, x1, y1, x2, y2, width] = __ARGS__;
+const before = (await eda.pcb_PrimitiveLine.getAll() || []).length;
+const l = await eda.pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, width);
+const after = (await eda.pcb_PrimitiveLine.getAll() || []).length;
+return { ok: !!l, before, after, primitiveId: l ? (l.primitiveId || null) : null };
+"""
+
+_JS_DRC = """
+const ok = await eda.pcb_Drc.check();
+const r = await eda.pcb_Drc.getDrcResult();
+return { ok: !!ok, result: r === undefined ? null : r };
+"""
+
+
+def list_boards(editor: Editor) -> list[dict]:
+    v = editor.invoke(_JS_LIST)
+    if isinstance(v, dict) and v.get("error"):
+        raise EditorError(v["error"])
+    return v or []
+
+
+def open_pcb(editor: Editor, pcb_uuid: str) -> dict:
+    doc = editor.invoke(_JS_OPEN.replace("__UUID__", json.dumps(pcb_uuid)))
+    if not doc or doc.get("uuid") != pcb_uuid:
+        raise EditorError(f"打开 PCB 失败：{doc}")
+    if doc.get("documentType") != 3:
+        raise EditorError(f"打开的文档不是 PCB（documentType={doc.get('documentType')}）")
+    return doc
+
+
+def import_changes(editor: Editor, schematic_uuid: str, force: bool = True) -> dict:
+    v = editor.invoke(
+        _JS_IMPORT.replace("__ARGS__", json.dumps([schematic_uuid, force])), timeout_ms=180_000
+    )
+    if not isinstance(v, dict) or not v.get("ok") or v.get("after", 0) <= v.get("before", 0):
+        raise EditorError(f"导入 PCB 变更未生效：{v}")
+    return v
+
+
+def pad_nets(editor: Editor) -> list[dict]:
+    v = editor.invoke(_JS_PAD_NETS, timeout_ms=180_000)
+    if isinstance(v, dict) and v.get("error"):
+        raise EditorError(v["error"])
+    return v or []
+
+
+def pad_net_map(editor: Editor) -> dict[str, dict[str, str]]:
+    """返回 {designator: {padNumber: net}}，与 schematic.pin_nets 对齐比对。"""
+    out: dict[str, dict[str, str]] = {}
+    for comp in pad_nets(editor):
+        ref = comp.get("designator") or comp.get("primitiveId")
+        out[ref] = {str(p["padNumber"]): (p.get("net") or "") for p in comp.get("pads", [])}
+    return out
+
+
+def draw_line(
+    editor: Editor,
+    net: str,
+    layer: int,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    width: float = 10,
+) -> dict:
+    js = _JS_LINE.replace("__ARGS__", json.dumps([net, layer, x1, y1, x2, y2, width]))
+    v = editor.invoke(js, timeout_ms=120_000)
+    if not isinstance(v, dict) or not v.get("ok"):
+        raise EditorError(f"画线失败：{v}")
+    return v
+
+
+def run_drc(editor: Editor) -> dict:
+    v = editor.invoke(_JS_DRC, timeout_ms=240_000)
+    if not isinstance(v, dict) or "result" not in v:
+        raise EditorError(f"DRC 调用异常：{v}")
+    return v
+
+
+def drc_clean(editor: Editor) -> tuple[bool, dict]:
+    """DRC 门禁：totalCount === 0 才算通过。"""
+    v = run_drc(editor)
+    result = v.get("result") or {}
+    return int(result.get("totalCount") or 0) == 0, result
+
+
+def save(editor: Editor) -> bool:
+    return bool(editor.invoke("return await eda.pcb_Document.save();"))
