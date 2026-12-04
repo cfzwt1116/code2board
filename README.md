@@ -35,6 +35,7 @@ python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip
 
 # 4) 面包板观测校验（不调模型）
 python -m code2board.cli_main vision cases\case1_ioc\breadboard.sample.json --ioc cases\case1_ioc\case1.ioc
+#    建议必带 --ioc：不带就不知道 MCU 引脚，所有连线都会被判"端点未知"（实测 0/7 而非 6/7）
 
 # 5) 环境自检
 python -m code2board.cli_main doctor
