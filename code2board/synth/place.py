@@ -147,9 +147,24 @@ def _voltage_warnings(device_name: str | None, spec: ModuleSpec) -> list[str]:
     return [warn] if warn else []
 
 
-def place_modules(editor: Editor, specs: list[ModuleSpec], **grid_kw) -> list[Placement]:
+def place_modules(
+    editor: Editor, specs: list[ModuleSpec], *, avoid_overlap: bool = True, **grid_kw
+) -> list[Placement]:
+    """批量放置。
+
+    `avoid_overlap`：从"已有器件数"开始编号，避免重复运行时新器件叠在旧器件上
+    （实测：同一页面跑三次 place，器件全叠在 (900,900)）。
+    """
+    offset = 0
+    if avoid_overlap:
+        n = editor.invoke("return ((await eda.sch_PrimitiveComponent.getAll()) || []).length;")
+        try:
+            offset = int(n or 0)
+        except (TypeError, ValueError):
+            offset = 0
+
     results: list[Placement] = []
     for i, spec in enumerate(specs):
-        x, y = grid_position(i, **grid_kw)
+        x, y = grid_position(offset + i, **grid_kw)
         results.append(place_module(editor, spec, x, y))
     return results
