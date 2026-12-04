@@ -59,6 +59,24 @@ if (!cands.length) {
 out.candidates = cands.slice(0, 5).map(d => ({ name: d.name || null, score: modScore(d) }));
 const dev = cands[0];
 out.deviceName = dev.name || null;
+
+// 幂等：页上已有同一料号就跳过（重复跑 c2b run 不累积器件）
+// 用 supplierId（C 号）或 manufacturerId 精确匹配 —— name 是模板串 "={Manufacturer Part}"，不可用
+const allNow = (await eda.sch_PrimitiveComponent.getAll()) || [];
+const devName = String(dev.name || "").toLowerCase();
+const dup = allNow.find(c => {
+  // 页上器件的 subPartName 形如 "<型号>.1"，用它比用 name（模板串）可靠
+  const sub = String(c.subPartName || "").toLowerCase();
+  return devName !== "" && (sub.startsWith(devName) || sub.includes(devName));
+});
+if (dup) {
+  out.ok = true;
+  out.skipped = true;
+  out.deviceName = dup.manufacturerId || dev.name || null;
+  out.designator = dup.designator || null;
+  out.reason = "已存在同料号器件，跳过";
+  return out;
+}
 out.deviceUuid = dev.uuid || null;
 
 let comp = null;
