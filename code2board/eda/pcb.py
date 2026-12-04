@@ -77,11 +77,23 @@ def list_boards(editor: Editor) -> list[dict]:
 
 
 def open_pcb(editor: Editor, pcb_uuid: str) -> dict:
+    # 打开前先记下当前文档所属工程，用于校验 PCB 归属（防止给 A 工程出 B 工程的板）
+    before = editor.current_document() or {}
+    page_project = before.get("parentProjectUuid")
+
     doc = editor.invoke(_JS_OPEN.replace("__UUID__", json.dumps(pcb_uuid)))
     if not doc or doc.get("uuid") != pcb_uuid:
         raise EditorError(f"打开 PCB 失败：{doc}")
     if doc.get("documentType") != 3:
         raise EditorError(f"打开的文档不是 PCB（documentType={doc.get('documentType')}）")
+
+    pcb_project = doc.get("parentProjectUuid")
+    if page_project and pcb_project and page_project != pcb_project:
+        raise EditorError(
+            f"PCB 归属不匹配：PCB {pcb_uuid} 属于工程 {pcb_project}，"
+            f"但当前页属于工程 {page_project}。"
+            f"新工程需要先建 PCB（dmt_Pcb.createPcb），不能复用别的工程的板。"
+        )
     return doc
 
 

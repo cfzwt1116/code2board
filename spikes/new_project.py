@@ -19,6 +19,16 @@ const out = {};
 try {
   const uuid = await eda.dmt_Project.createProject(__NAME__);
   out.uuid = uuid === undefined ? null : uuid;
+  // 关键：createProject 只建工程记录，不切上下文；必须 openProject 之后
+  // 后续 createSchematic 才会建在新工程里（否则会落到当前工程上）
+  if (out.uuid) {
+    try {
+      await eda.dmt_Project.openProject(out.uuid);
+      out.opened = true;
+    } catch (e2) {
+      out.openErr = String((e2 && e2.message) || e2).slice(0, 150);
+    }
+  }
 } catch (e) {
   out.err = String((e && e.message) || e).slice(0, 200);
 }
