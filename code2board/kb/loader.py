@@ -81,3 +81,63 @@ def load_mcu(name: str) -> McuTemplate:
         raise FileNotFoundError(f"找不到 MCU 模板 {name}，可用：{list_mcus()}")
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return _to_template(doc)
+
+
+# --- 模块知识库 --------------------------------------------------------
+
+MODULE_DIR = DATA_DIR / "modules"
+
+
+@dataclass(frozen=True)
+class ModuleSpec:
+    id: str
+    name: str
+    bus: str
+    pins: tuple[str, ...] = ()
+    default_address: str | None = None
+    evidence: dict[str, Any] = field(default_factory=dict)
+    carrier: dict[str, Any] = field(default_factory=dict)
+    chip_level: dict[str, Any] = field(default_factory=dict)
+    limits: dict[str, Any] = field(default_factory=dict)
+    checks: tuple[str, ...] = ()
+    raw: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def search_query(self) -> str | None:
+        """载板模式的检索关键词（料号运行时查，不在知识库硬编码）。"""
+        return (self.carrier or {}).get("query")
+
+
+def _to_module(doc: dict[str, Any]) -> ModuleSpec:
+    return ModuleSpec(
+        id=str(doc.get("id") or ""),
+        name=str(doc.get("name") or ""),
+        bus=str(doc.get("bus") or ""),
+        pins=tuple(str(p) for p in (doc.get("pins") or [])),
+        default_address=(doc.get("default_address") or None),
+        evidence=dict(doc.get("evidence") or {}),
+        carrier=dict(doc.get("carrier") or {}),
+        chip_level=dict(doc.get("chip_level") or {}),
+        limits=dict(doc.get("limits") or {}),
+        checks=tuple(str(c) for c in (doc.get("checks") or [])),
+        raw=doc,
+    )
+
+
+def list_modules() -> list[str]:
+    if not MODULE_DIR.exists():
+        return []
+    return sorted(p.stem for p in MODULE_DIR.glob("*.yaml"))
+
+
+def load_module(name: str) -> ModuleSpec:
+    path = MODULE_DIR / f"{name}.yaml"
+    if not path.exists():
+        for candidate in MODULE_DIR.glob("*.yaml"):
+            doc = yaml.safe_load(candidate.read_text(encoding="utf-8")) or {}
+            if str(doc.get("id") or "") == name:
+                path = candidate
+                break
+    if not path.exists():
+        raise FileNotFoundError(f"找不到模块 {name}，可用：{list_modules()}")
+    return _to_module(yaml.safe_load(path.read_text(encoding="utf-8")) or {})

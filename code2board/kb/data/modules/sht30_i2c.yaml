@@ -1,0 +1,33 @@
+# SHT30 / SHT31 温湿度传感器（I2C）
+
+id: sht30_i2c
+name: SHT30/SHT31 温湿度传感器（I2C）
+bus: i2c
+pins: [SCL, SDA]
+default_address: "0x44"
+address_range: ["0x44", "0x45"]
+
+evidence:
+  includes: [sht30, SHT30, sht31, SHT31, "0x44"]
+  i2c_addresses: ["0x44", "0x45", "0x88", "0x8A"]   # 后两个是 8 位写地址
+  calls: [HAL_I2C_Master_Transmit, HAL_I2C_Mem_Read, Wire.requestFrom]
+  labels: [SHT, TEMP, HUMI]
+
+carrier:
+  headers: ["4P 2.54 单排"]
+  query: "SHT30 温湿度模块 I2C"
+  note: M1 先用模块
+
+chip_level:
+  parts:
+    - {role: sensor, query: "SHT30-DIS", package_hint: "DFN-8", note: 芯片本体}
+    - {role: pullup, value: "10k", qty: 2, note: SCL/SDA 上拉}
+    - {role: decoupling, value: "100nF", qty: 1}
+  connectors: ["4P 2.54 单排"]
+
+limits:
+  supply: [2.15, 5.5]
+  current_ma: 1.5
+
+checks:
+  - 与 OLED 共用 I2C 总线时地址不得冲突（0x44 vs 0x3C）

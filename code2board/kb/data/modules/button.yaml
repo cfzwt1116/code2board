@@ -1,0 +1,33 @@
+# 按键（含上拉/消抖）
+
+id: button
+name: 按键（含上拉与硬件消抖）
+bus: gpio_in
+pins: [GPIO]
+active: low                 # 按下接 GND，靠上拉保持高电平
+
+evidence:
+  includes: [button, BUTTON, key, KEY]
+  gpio_labels: [KEY, BTN, BUTTON, SW]
+  calls: [HAL_GPIO_ReadPin, digitalRead]
+  modes: [GPIO_Input, INPUT_PULLUP, EXTI]
+
+carrier:
+  headers: ["3P 或 4P 2.54"]
+  query: "按键模块 轻触"
+  note: M1 先用模块
+
+chip_level:
+  parts:
+    - {role: switch, value: "6x6 轻触", qty: 1, note: 贴片或插件}
+    - {role: pullup, value: "10k", qty: 1}
+    - {role: debounce, value: "100nF", qty: 1, note: 并联到 GND}
+  nets:
+    - {name: KEY, from: [switch.pin1, pullup.pin1, mcu.GPIO]}
+    - {name: GND, from: [switch.pin2, debounce.pin2]}
+
+limits:
+  supply: [3.0, 3.6]
+
+checks:
+  - 使用 EXTI 时不得与外设复用引脚冲突

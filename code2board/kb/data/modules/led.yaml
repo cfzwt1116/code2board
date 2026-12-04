@@ -1,0 +1,34 @@
+# 指示灯 LED（含限流电阻）
+
+id: led
+name: 指示灯 LED（含限流电阻）
+bus: gpio_out
+pins: [GPIO]
+active: high
+
+evidence:
+  includes: [led, LED]
+  gpio_labels: [LED, LED1, RUN, STATUS]
+  calls: [HAL_GPIO_WritePin, HAL_GPIO_TogglePin, digitalWrite]
+  modes: [GPIO_Output]
+
+carrier:
+  headers: ["2P 或 3P 2.54"]
+  query: "LED 模块 3mm"
+  note: M1 先用模块
+
+chip_level:
+  parts:
+    - {role: led, value: "0805 红/绿", qty: 1, query: "LED 0805"}
+    - {role: resistor, value: "1k", qty: 1, note: 3.3V 下约 2-3mA}
+  nets:
+    - {name: LED, from: [resistor.pin1, mcu.GPIO]}
+    - {name: LED_A, from: [resistor.pin2, led.anode]}
+    - {name: GND, from: [led.cathode]}
+
+limits:
+  supply: [3.0, 3.6]
+  current_ma: 5
+
+checks:
+  - 限流电阻必须存在（不允许 GPIO 直连 LED）
