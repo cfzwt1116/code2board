@@ -1,0 +1,120 @@
+"""外设模块放置：按知识库的 carrier.query 检索器件，放到原理图。
+
+前提（round 52 探测确认）：立创库里模块类器件普遍同时带 symbolUuid 与 footprintUuid，
+所以既能画在原理图上，也能进 PCB。
+
+判定原则沿用项目一贯做法：**不信返回值，用副作用校验** —— 放置后对比器件数增量。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from code2board.eda.editor import Editor, EditorError
+from code2board.kb.loader import ModuleSpec
+
+_JS_PLACE_ONE = """
+const [q, x, y] = __ARGS__;
+const out = { query: q, x: x, y: y };
+
+const before = ((await eda.sch_PrimitiveComponent.getAll()) || []).length;
+
+let arr = [];
+try {
+  const r = await eda.lib_Device.search(q);
+  arr = Array.isArray(r) ? r : ((r && (r.devices || r.items)) || []);
+} catch (e) {
+  out.reason = "搜索失败：" + String((e && e.message) || e).slice(0, 100);
+  return out;
+}
+out.total = arr.length;
+
+const cands = arr.filter(d => d.symbolUuid && d.footprintUuid);
+if (!cands.length) {
+  out.reason = arr.length ? "命中器件都没有符号+封装" : "没有命中任何器件";
+  return out;
+}
+
+const dev = cands[0];
+out.deviceName = dev.name || null;
+out.deviceUuid = dev.uuid || null;
+
+let comp = null;
+try {
+  comp = await eda.sch_PrimitiveComponent.create(dev, x, y);
+} catch (e) {
+  out.reason = "create 异常：" + String((e && e.message) || e).slice(0, 100);
+  return out;
+}
+if (!comp) { out.reason = "create 返回空"; return out; }
+
+const after = ((await eda.sch_PrimitiveComponent.getAll()) || []).length;
+out.primitiveId = comp.primitiveId || null;
+out.designator = comp.designator || null;
+out.added = after - before;
+out.ok = out.added > 0;
+if (!out.ok) out.reason = "器件数没有增加（副作用校验失败）";
+return out;
+"""
+
+
+@dataclass
+class Placement:
+    module_id: str
+    module_type: str
+    query: str
+    device_name: str | None = None
+    primitive_id: str | None = None
+    designator: str | None = None
+    ok: bool = False
+    reason: str = ""
+
+    def as_dict(self) -> dict:
+        return {
+            "module": self.module_id,
+            "type": self.module_type,
+            "query": self.query,
+            "device": self.device_name,
+            "primitiveId": self.primitive_id,
+            "designator": self.designator,
+            "ok": self.ok,
+            "reason": self.reason,
+        }
+
+
+def grid_position(index: int, *, start_x: int = 300, start_y: int = 800,
+                  per_row: int = 3, dx: int = 400, dy: int = 300) -> tuple[int, int]:
+    """按模块序号算坐标，避免重叠。"""
+    row, col = divmod(index, per_row)
+    return start_x + col * dx, start_y + row * dy
+
+
+def place_module(editor: Editor, spec: ModuleSpec, x: int, y: int) -> Placement:
+    query = spec.search_query
+    if not query:
+        return Placement(spec.id, spec.id, "", ok=False, reason="模块没有 carrier.query 检索词")
+
+    import json as _json
+
+    v = editor.invoke(_JS_PLACE_ONE.replace("__ARGS__", _json.dumps([query, x, y])), timeout_ms=180_000)
+    if not isinstance(v, dict):
+        return Placement(spec.id, spec.id, query, ok=False, reason=f"响应异常: {v!r}")
+
+    return Placement(
+        module_id=spec.id,
+        module_type=spec.id,
+        query=query,
+        device_name=v.get("deviceName"),
+        primitive_id=v.get("primitiveId"),
+        designator=v.get("designator"),
+        ok=bool(v.get("ok")),
+        reason=v.get("reason") or ("" if v.get("ok") else "未知原因"),
+    )
+
+
+def place_modules(editor: Editor, specs: list[ModuleSpec], **grid_kw) -> list[Placement]:
+    results: list[Placement] = []
+    for i, spec in enumerate(specs):
+        x, y = grid_position(i, **grid_kw)
+        results.append(place_module(editor, spec, x, y))
+    return results
