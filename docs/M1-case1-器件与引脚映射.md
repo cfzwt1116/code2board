@@ -108,3 +108,15 @@ schematic 1929d4a4750556fb
 
 下一轮验证：直接在**旧页 eb0ced0be71dab96** 上放 C8734 + 打 PB6->I2C1_SCL，看是否进网表。若进，则固定用既有页，放弃每次新建页的做法。
 
+
+## round 12：旧页也不进网表——排除页的问题
+
+在既有页 eb0ced0be71dab96 上放 C8734 + 打 PB6->I2C1_SCL：
+- tagOk=true, afterTag=0, saved=true, afterSave=0
+
+结论：**与页无关**。新建页和既有页都不进网表。
+
+新的怀疑点：锚点方向。spikes/oldpage_test.py 里这次硬编码了 'x - L'（默认 rotation=0 时引脚朝左）。而 C2040 那次成功，pin 9 的 rotation 确实是 0、x=325、锚点 315 命中。C8734 的 PB6 rotation 未知，若朝向不是左，标签就落在空白处——createNetLabel 仍会返回 true（对象建了），但没连到引脚，自然不进网表。
+
+下一轮第一步：打印 C8734 的 PB6 引脚详情（rotation / x / y / pinLength），四方向都试一遍哪个能进网表，把方向规则坐实。
+
