@@ -69,12 +69,25 @@ def _activate_page(editor: Editor, page_uuid: str | None) -> str:
     if not pages:
         raise EditorError("工程里没有原理图页")
     candidates = [p["pageUuid"] for p in pages] if page_uuid is None else [page_uuid]
+
+    errors: list[str] = []
     for uuid in candidates:
-        schematic.open_page(editor, uuid)
+        try:
+            schematic.open_page(editor, uuid)
+        except EditorError as e:
+            errors.append(f"{uuid}: {e}")
+            continue
         doc = editor.current_document()
         if doc and doc.get("uuid") == uuid:
             return uuid
-    raise EditorError(f"无法激活原理图页，候选={candidates[:3]}")
+        errors.append(f"{uuid}: 打开后当前文档是 {(doc or {}).get('uuid')}")
+
+    available = "、".join(
+        f"{p['pageUuid']}({p.get('pageName') or '-'})" for p in pages[:5]
+    )
+    raise EditorError(
+        f"无法激活原理图页 {page_uuid!r}；可用页：{available}；失败：{'；'.join(errors[:2])}"
+    )
 
 
 def run_ioc(
