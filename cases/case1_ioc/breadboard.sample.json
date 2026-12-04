@@ -1,0 +1,46 @@
+{
+ "image_digest": "sha256:sample-breadboard-case1",
+ "components": [
+  {
+   "label": "OLED",
+   "kind_hint": "0.96 寸 4 针显示屏",
+   "pins_text": ["SCL", "SDA", "VCC", "GND"],
+   "confidence": 0.88,
+   "note": "丝印 OLED，蓝色 PCB"
+  },
+  {
+   "label": "SHT30",
+   "kind_hint": "温湿度传感器小板",
+   "pins_text": ["SCL", "SDA", "VCC", "GND"],
+   "confidence": 0.82
+  },
+  {
+   "label": "KEY",
+   "kind_hint": "轻触按键",
+   "pins_text": ["GPIO", "VCC", "GND"],
+   "confidence": 0.7
+  },
+  {
+   "label": "LED1",
+   "kind_hint": "红色指示灯",
+   "pins_text": ["GPIO", "GND"],
+   "confidence": 0.75
+  },
+  {
+   "label": "XYZ-77",
+   "kind_hint": "看不出型号的蓝色小板",
+   "pins_text": ["V1", "V2"],
+   "confidence": 0.2
+  }
+ ],
+ "wires": [
+  {"from_label": "OLED.SCL", "to_label": "PB6", "confidence": 0.9},
+  {"from_label": "OLED.SDA", "to_label": "PB7", "confidence": 0.9},
+  {"from_label": "SHT30.SCL", "to_label": "PB6", "confidence": 0.85},
+  {"from_label": "SHT30.SDA", "to_label": "PB7", "confidence": 0.85},
+  {"from_label": "KEY.GPIO", "to_label": "PB12", "confidence": 0.6},
+  {"from_label": "LED1.GPIO", "to_label": "PC13", "confidence": 0.7},
+  {"from_label": "XYZ-77.V1", "to_label": "PZ9", "confidence": 0.15}
+ ],
+ "warnings": ["照片右下角有反光，最后一根线的走看不清"]
+}

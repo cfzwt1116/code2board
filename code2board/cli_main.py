@@ -113,6 +113,60 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     return 0 if rep.ok else 4
 
 
+def _cmd_vision(args: argparse.Namespace) -> int:
+    import json as _json
+    from pathlib import Path as _Path
+
+    from code2board.kb.loader import list_modules, load_mcu, load_module
+    from code2board.vision.breadboard import BreadboardObservation, review, summarize
+
+    obs = BreadboardObservation.model_validate_json(_Path(args.observation).read_text(encoding="utf-8"))
+    library = [load_module(m) for m in list_modules()]
+    mcu = load_mcu(args.mcu)
+
+    known = set(mcu.system_pins)
+    if args.ioc:
+        from code2board.ingest.ioc_parser import parse_ioc
+
+        known |= {p.pin for p in parse_ioc(_Path(args.ioc)).pins}
+
+    plan = review(obs, library, known)
+    print(summarize(plan))
+    for m in plan.matches:
+        tag = m.spec.id if m.spec else "待确认"
+        print(f"  [{tag}] {m.obs.label}  ({m.reason})")
+    for w in plan.wire_checks:
+        print(f"  {'OK  ' if w.ok else 'BAD '} {w.wire.from_label} -> {w.wire.to_label}  {w.reason}")
+    if args.out:
+        _Path(args.out).write_text(
+            _json.dumps(
+                {
+                    "summary": summarize(plan),
+                    "matches": [
+                        {
+                            "label": m.obs.label,
+                            "module": m.spec.id if m.spec else None,
+                            "confidence": m.obs.confidence,
+                            "needsConfirmation": m.needs_confirmation,
+                            "reason": m.reason,
+                        }
+                        for m in plan.matches
+                    ],
+                    "wires": [
+                        {"from": w.wire.from_label, "to": w.wire.to_label, "ok": w.ok, "reason": w.reason}
+                        for w in plan.wire_checks
+                    ],
+                    "warnings": plan.warnings,
+                },
+                ensure_ascii=False,
+                indent=1,
+            ),
+            encoding="utf-8",
+        )
+        print("报告:", args.out)
+    return 0 if not plan.unresolved and not plan.bad_wires else 5
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -147,6 +201,13 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--chip-level", action="store_true", help="按芯片级拆器件（默认载板模式）")
     pl.add_argument("--out", default=None, help="把报告写成 json")
     pl.set_defaults(func=_cmd_plan)
+
+    v = sub.add_parser("vision", help="面包板观测 JSON -> 器件匹配 + 连线校验（不调模型）")
+    v.add_argument("observation")
+    v.add_argument("--mcu", default="stm32f103c8")
+    v.add_argument("--ioc", default=None, help="提供 .ioc 可把用户引脚也纳入已知端点")
+    v.add_argument("--out", default=None)
+    v.set_defaults(func=_cmd_vision)
 
     args = parser.parse_args(argv)
     return args.func(args)
