@@ -104,6 +104,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         page_uuid=args.page,
         art_dir=args.art_dir,
         decisions=getattr(args, "decisions", None),
+        allow_unverified_decisions=getattr(args, "allow_sample", False),
     )
     print(f"{res.pin_summary}  DRC totalCount={res.drc_total}")
     for row in res.mapping:
@@ -129,6 +130,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     dec = Decisions.model_validate_json(_Path(args.decisions).read_text(encoding="utf-8"))
     mcu = load_mcu(args.mcu)
     rep = plan_from_decisions(dec, mcu, chip_level=args.chip_level)
+    if dec.provenance() != "model":
+        print(f"注意：决策来源是 {dec.provenance()}（手写样例或假模型），不是真实大模型输出")
 
     print(f"MCU: {mcu.part} ({mcu.lcsc})  模块 {len(rep.modules)} 个")
     print(f"BOM {len(rep.bom.lines)} 行  |  引脚分配 {len(rep.pin_assignments)} 条"
@@ -236,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--page", default=None, help="指定原理图页 uuid")
     r.add_argument("--art-dir", default=None, help="产物目录（默认 runs/<时间戳>）")
     r.add_argument("--decisions", default=None, help="decisions.json：给了就把外设模块也放到原理图上")
+    r.add_argument("--allow-sample", action="store_true",
+                   help="允许手写样例/假模型决策（仅调试；运行记录会标注来源）")
     r.set_defaults(func=_cmd_run)
 
     pl = sub.add_parser("plan", help="从 decisions.json 生成 BOM 与冲突报告（纯本地，不碰编辑器）")

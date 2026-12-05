@@ -44,6 +44,7 @@ class RunResult:
     warnings: list[str] = field(default_factory=list)
     placements: list[dict] = field(default_factory=list)
     run_dir: str | None = None
+    decisions_provenance: str | None = None  # model / fake / sample；None 表示没给决策文件
 
     def as_dict(self) -> dict:
         return {
@@ -54,6 +55,7 @@ class RunResult:
             "schDesignator": self.sch_designator,
             "pcbDesignator": self.pcb_designator,
             "pinSummary": self.pin_summary,
+            "decisionsProvenance": self.decisions_provenance,
             "mapping": self.mapping,
             "imported": self.imported,
             "drcTotal": self.drc_total,
@@ -99,8 +101,21 @@ def run_ioc(
     do_export: bool = True,
     editor: Editor | None = None,
     decisions: str | Path | None = None,
+    allow_unverified_decisions: bool = False,
 ) -> RunResult:
     ioc_path = Path(ioc_path)
+    dec = None
+    if decisions is not None:
+        from code2board.agent.decisions import Decisions
+
+        dec = Decisions.model_validate_json(Path(decisions).read_text(encoding="utf-8"))
+        kind = dec.provenance()
+        if kind != "model" and not allow_unverified_decisions:
+            # 先于任何编辑器操作检查：不让样例/假模型决策悄悄变成"正式产物"
+            raise ValueError(
+                f"{decisions} 不是真实大模型产出的决策（来源：{kind}）。"
+                "请先用 c2b intent --model <厂商> 生成；仅调试时可加 --allow-sample"
+            )
     ir = parse_ioc(ioc_path)
     firmware_pins = [(p.pin, p.label or p.signal) for p in ir.pins if p.kind not in SKIP_KINDS]
 
@@ -133,13 +148,14 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
         )
 
     # 3) 外设模块放置（可选：给了 decisions.json 才做）
-    if decisions is not None:
-        from code2board.agent.decisions import Decisions
+    if dec is not None:
         from code2board.kb.loader import load_mcu
         from code2board.synth.place import place_modules
         from code2board.synth.plan import plan_from_decisions
 
-        dec = Decisions.model_validate_json(Path(decisions).read_text(encoding="utf-8"))
+        res.decisions_provenance = dec.provenance()
+        if res.decisions_provenance != "model":
+            res.warnings.append(f"决策来源是 {res.decisions_provenance}（非真实模型），本次产物仅供调试")
         prep = plan_from_decisions(dec, load_mcu("stm32f103c8"))
         res.warnings.extend(prep.errors)
         placed = place_modules(editor, prep.modules, start_x=900, start_y=900)

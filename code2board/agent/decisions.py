@@ -57,6 +57,18 @@ class Decisions(BaseModel):
         blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
+    def provenance(self) -> str:
+        """决策从哪来：model = 真实大模型；fake = 测试用假模型；sample = 手写样例（无模型记录）。
+
+        比赛规则不允许用预设结果冒充实际运行，所以正式产物（c2b run）只接受 model。
+        """
+        vendors = {m.vendor for m in self.made_by if m.step == "intent"}
+        if not vendors:
+            return "sample"
+        if vendors <= {"fake"}:
+            return "fake"
+        return "model"
+
     def save(self, path: str | Path) -> None:
         Path(path).write_text(self.model_dump_json(indent=2), encoding="utf-8")
 

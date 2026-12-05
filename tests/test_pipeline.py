@@ -106,3 +106,37 @@ def test_missing_pad_raises(tmp_path):
 def test_outline_present_no_warning(tmp_path):
     res = run_ioc(IOC, page_uuid=PAGE, do_export=False, editor=FakeEditor(outline=1))
     assert not any("没有板框" in w for w in res.warnings)
+
+
+# ---------- 决策来源把关：样例/假模型决策不能产出"正式"结果 ----------
+
+def _write_dec(tmp_path, made_by):
+    from code2board.agent.decisions import Decisions, ModelInfo, ModuleDecision
+
+    d = Decisions(
+        input_digest="sha256:t",
+        intent=[ModuleDecision(id="led1", module_type="led", pins={"GPIO": "PC13"}, confidence=0.9)],
+        made_by=[ModelInfo(vendor=v, model="m", step="intent") for v in made_by],
+    )
+    path = tmp_path / "d.json"
+    d.save(path)
+    return path
+
+
+@pytest.mark.parametrize("made_by, kind", [([], "sample"), (["fake"], "fake")])
+def test_run_refuses_unverified_decisions_before_touching_editor(tmp_path, made_by, kind):
+    class Untouchable:
+        def invoke(self, *a, **k):
+            raise AssertionError("不应在校验决策来源之前操作编辑器")
+
+    path = _write_dec(tmp_path, made_by)
+    with pytest.raises(ValueError, match=kind):
+        run_ioc(IOC, page_uuid=PAGE, do_export=False, editor=Untouchable(), decisions=path)
+
+
+def test_provenance_kinds(tmp_path):
+    from code2board.agent.decisions import Decisions
+
+    assert Decisions.load(_write_dec(tmp_path, [])).provenance() == "sample"
+    assert Decisions.load(_write_dec(tmp_path, ["fake"])).provenance() == "fake"
+    assert Decisions.load(_write_dec(tmp_path, ["deepseek"])).provenance() == "model"
