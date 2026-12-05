@@ -84,8 +84,22 @@ def build_user_prompt(ir: BoardIR, clues: FirmwareClues) -> str:
     ])
 
 
-def validate(ir: BoardIR, modules: list[ModuleDecision]) -> list[str]:
+def _norm_addr(addr: str) -> str:
+    try:
+        return f"0x{int(addr, 16):02X}"
+    except ValueError:
+        return addr.strip()
+
+
+def validate(ir: BoardIR, modules: list[ModuleDecision], clues: FirmwareClues | None = None) -> list[str]:
     issues: list[str] = []
+    # 固件里出现的每个 I2C 地址都必须有模块认领：
+    # 同一总线上的器件共用 SCL/SDA，光靠「引脚都被解释」发现不了漏掉的 I2C 器件。
+    if clues is not None:
+        claimed = {_norm_addr(m.address) for m in modules if m.address}
+        for c in clues.i2c_addresses:
+            if _norm_addr(c.value_7bit) not in claimed:
+                issues.append(f"固件 {c.source} 用到 I2C 地址 {c.value_7bit}（{c.text}），但没有模块认领")
     pin_map = ir.pin_map()
     owners: dict[str, list[ModuleDecision]] = {}
     addresses: dict[tuple[str, str], str] = {}
@@ -127,7 +141,7 @@ def validate(ir: BoardIR, modules: list[ModuleDecision]) -> list[str]:
             if not m.bus or not m.address:
                 issues.append(f"{m.id}: I2C 模块必须填写 bus 和 address")
             else:
-                key = (m.bus, m.address.upper().replace("0X", "0x"))
+                key = (m.bus, _norm_addr(m.address))
                 if key in addresses:
                     issues.append(f"{m.id}: 与 {addresses[key]} 在 {m.bus} 上地址冲突 {m.address}")
                 addresses[key] = m.id
@@ -173,7 +187,7 @@ def infer_intent(
         except (ValueError, AttributeError, TypeError) as e:
             issues = [f"输出不是合法 JSON：{e}"]
             continue
-        issues = validate(ir, modules)
+        issues = validate(ir, modules, clues)
         if not issues:
             for m in modules:
                 if m.confidence < CONFIRM_THRESHOLD or m.module_type == "unknown":
