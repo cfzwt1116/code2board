@@ -1,51 +1,40 @@
-# 板框 API 最终结论（round 67）
+# 板框 API 结论（2026-12-05 更正）
 
-## 结论：确认不可行，只能 GUI 手工
+## 结论：可以用 API 创建板框，有板框后自动布线能跑通
 
-在**用对了对象类型**（`createComplexPolygon` 返回的对象确实带 `getSource`/`addSource`，实测 `hasGetSource: true`）的前提下，
-六种调用形态全部失败：
+round 67 的旧结论（「只能 GUI 手工」）是**调用参数错位**造成的误判，已推翻。
 
-| 调用 | 报错 |
-|---|---|
-| `Region.create(11, createPolygon([...]))` | `Cannot read properties of undefined (reading 'primitiveId')` |
-| `Region.create(createPolygon([...]), 11)` | 同上 |
-| `Region.create(11, createComplexPolygon([...]))` | 同上 |
-| `Polyline.create(11, createPolygon([...]), 10)` | `this.polygon.getSource is not a function` |
-| `Polyline.create(11, createComplexPolygon([...]), 10)` | 同上 |
-| `PrimitiveLine.create("", 11, x1,y1,x2,y2, 10)` × 4 条边 | `Cannot read properties of undefined (reading 'primitiveId')` |
-
-## 两个关键观察
-
-1. **layer 11 是 `Board Outline Layer`，type = `OTHER`**。而 `Region` 大概率只支持铜层（`SIGNAL`）。
-   这解释了 `Region.create` 一直报内部 undefined —— 板框层不在它的支持范围内。
-
-2. **`Polyline.create` 报 `this.polygon.getSource is not a function`**，但我传的 `complexPolygon`
-   明明有 `getSource`（实测确认）。说明它内部用的是**另一个** `this.polygon`，也就是参数没有按预期绑定 ——
-   可能是调用约定不同（需要绑定 this 或传对象包装）。
-
-## 不要再试的方向
-
-- 换 layer id（已确认 11 是板框层）
-- 换 polygon 构造方法（`createPolygon` / `createComplexPolygon` 都试过）
-- 换图元类型（Region / Polyline / Line 都试过）
-- 换参数顺序（都试过）
-
-## 唯一可行的替代
-
-**GUI 手工画一次板框**（30 秒），或者**用带板框的模板工程复制**。
-
-## 官方文档里的正确用法（仅作参考）
-
-`api-types.d.ts:15448` 给出的是 **Fill** 的用法：
+### 正确调用
 
 ```javascript
-const complexPolygon = eda.pcb_MathPolygon.createComplexPolygon(['R', 1000, 1000, 500, 300, 0, 0]);
-const fill = await eda.pcb_PrimitiveFill.create(1, complexPolygon, '', 0, 10, false);
+// 真实签名：pcb_PrimitivePolyline.create(net, layer, polygon, lineWidth, primitiveLock)  —— length = 5
+const poly = eda.pcb_MathPolygon.createPolygon([x0, y0, 'L', x1, y0, x1, y1, x0, y1, x0, y0]);
+const outline = await eda.pcb_PrimitivePolyline.create("", 11, poly, 10, false);  // 11 = 板框层
 ```
 
-注意它用的是 **layer 1（铜层）+ Fill（填充）**，不是板框层 + Region。也就是说：
-**文档里根本没有"用 API 创建板框"的示例** —— 这本身就是最有力的证据。
+- 签名来自运行时内省（`spikes/outline_signature.py`，只读）：Polyline.create 有 5 个参数，第一个是 net。
+- 旧脚本写的是 `create(11, polygon, 10)`：参数整体错位，polygon 位置收到数字 10，
+  于是报 `this.polygon.getSource is not a function`。
+- `createPolygon(['R', x, y, w, h, r])` 会返回 `null`，必须用点列表写法。
 
-## 代码
+### 实测（`spikes/outline_then_route.py`，测试工程 c2b-r82-1796417452）
 
-`spikes/outline_complex.py`（本轮）、`spikes/board_outline.py`、`spikes/outline_by_lines.py`。
+| 步骤 | 结果 |
+|---|---|
+| 按器件包围盒外扩 400 画板框 | 成功，图元在第 11 层 |
+| `autoRouting()` | `success: true`，1/1 网络布通，耗时 2149 ms |
+| 铜层走线 | 0 → 4 段 |
+
+`spikes/outline_polyline_fixed.py` 可在任意 PCB 上验证创建 → 回读 → 删除（默认不留痕）。
+
+## 已接入主流程
+
+- `code2board/eda/pcb.py`：`create_board_outline(editor, margin=400)`、`auto_route(editor)`；
+  `outline_count` 只统计第 11 层折线（以前把所有折线和区域都算成板框）。
+- `c2b run` 第 5 步：没有板框就自动画一个，运行记录写 `outline: created/existing`。
+
+## 还没做
+
+- 主流程还没有给全部焊盘设置网络（目前只有 spike 用 `pad.modify` 设过 1 个网络），
+  所以 `c2b run` 里暂不调用 `auto_route`；下一步是按网表批量设置焊盘网络后再布线。
+- 板框尺寸目前按器件包围盒推算；用户指定尺寸/外壳约束后续再加。

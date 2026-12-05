@@ -34,9 +34,10 @@ PADS = [{"padNumber": str(i), "net": "", "x": i, "y": 0, "layer": 1} for i in ra
 
 
 class FakeEditor:
-    def __init__(self, *, pads=None, outline=0):
+    def __init__(self, *, pads=None, outline=0, outline_fails=False):
         self.pads = pads if pads is not None else PADS
         self.outline = outline
+        self.outline_fails = outline_fails
         self.current = PAGE
         self.calls: list[str] = []
 
@@ -72,6 +73,11 @@ class FakeEditor:
             return [{"uuid": "dev-1", "name": "STM32F103C8T6"}]
         if "sch_PrimitiveComponent.create" in s:
             return {"primitiveId": "comp-1", "designator": "U1", "x": 300, "y": 300}
+        if "pcb_PrimitivePolyline.create" in s:
+            if self.outline_fails:
+                return {"created": False, "reason": "模拟失败"}
+            self.outline = 1
+            return {"created": True, "id": "ol-1", "bbox": {}}
         if "importChanges" in s:
             return {"ok": True, "before": 0, "after": 1}
         if "pcb_PrimitivePolyline.getAll" in s:
@@ -89,7 +95,7 @@ def test_happy_path(tmp_path):
     assert res.pin_summary == "引脚映射一致 6/6"
     assert res.drc_total == 0
     assert res.pcb_designator == "U1"
-    assert any("没有板框" in w for w in res.warnings)
+    assert res.outline == "created"  # 没有板框时自动画一个
     assert any("pinType" in w for w in res.warnings)
     data = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
     assert data["pinSummary"] == "引脚映射一致 6/6"
@@ -140,3 +146,16 @@ def test_provenance_kinds(tmp_path):
     assert Decisions.load(_write_dec(tmp_path, [])).provenance() == "sample"
     assert Decisions.load(_write_dec(tmp_path, ["fake"])).provenance() == "fake"
     assert Decisions.load(_write_dec(tmp_path, ["deepseek"])).provenance() == "model"
+
+
+def test_missing_outline_is_created_automatically(tmp_path):
+    ed = FakeEditor(outline=0)
+    res = run_ioc(IOC, page_uuid=PAGE, do_export=False, editor=ed)
+    assert res.outline == "created"
+    assert not any("板框" in w for w in res.warnings)
+
+
+def test_outline_creation_failure_is_reported(tmp_path):
+    res = run_ioc(IOC, page_uuid=PAGE, do_export=False, editor=FakeEditor(outline=0, outline_fails=True))
+    assert res.outline is None
+    assert any("板框" in w and "模拟失败" in w for w in res.warnings)

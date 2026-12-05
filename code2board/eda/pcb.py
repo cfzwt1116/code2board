@@ -173,16 +173,47 @@ def save(editor: Editor) -> bool:
     return bool(editor.invoke("return await eda.pcb_Document.save();"))
 
 
+OUTLINE_LAYER = 11  # Board Outline Layer
+
+
 def outline_count(editor: Editor) -> int:
-    """板框图元数量（折线 + 区域）。实测：板框只能 GUI 手工创建，API 侧 5 种调用均失败。"""
+    """板框图元数量：第 11 层（板框层）上的折线。"""
     v = editor.invoke(
-        "const p = (await eda.pcb_PrimitivePolyline.getAll()) || [];"
-        "const r = (await eda.pcb_PrimitiveRegion.getAll()) || [];"
-        "return { p: p.length, r: r.length };"
+        "const p = ((await eda.pcb_PrimitivePolyline.getAll()) || []).filter(x => x.layer === 11);"
+        "return { p: p.length };"
     )
     if not isinstance(v, dict):
         return 0
-    return int(v.get("p") or 0) + int(v.get("r") or 0)
+    return int(v.get("p") or 0)
+
+
+def create_board_outline(editor: Editor, margin: float = 400) -> dict:
+    """按器件包围盒外扩 margin，在板框层画矩形板框。
+
+    API 真实签名是 pcb_PrimitivePolyline.create(net, layer, polygon, lineWidth, lock)；
+    多边形必须用点列表 [x0,y0,'L',x1,y1,...] 构造（'R' 矩形写法会返回 null）。
+    实测（2026-12-05，spikes/outline_then_route.py）：画框后 autoRouting 由 duration=0 变为布通。
+    """
+    js = """
+const cs = (await eda.pcb_PrimitiveComponent.getAll()) || [];
+if (!cs.length) return { created: false, reason: "PCB 上没有器件" };
+const M = __MARGIN__;
+const xs = cs.map(c => c.x), ys = cs.map(c => c.y);
+const x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M;
+const y0 = Math.min(...ys) - M, y1 = Math.max(...ys) + M;
+const poly = eda.pcb_MathPolygon.createPolygon([x0, y0, 'L', x1, y0, x1, y1, x0, y1, x0, y0]);
+if (!poly) return { created: false, reason: "createPolygon 返回空" };
+const p = await eda.pcb_PrimitivePolyline.create("", 11, poly, 10, false);
+return { created: !!p, id: p && p.primitiveId, bbox: { x0, y0, x1, y1 } };
+""".replace("__MARGIN__", str(float(margin)))
+    v = editor.invoke(js)
+    return v if isinstance(v, dict) else {"created": False, "reason": f"返回值异常：{v!r}"[:200]}
+
+
+def auto_route(editor: Editor) -> dict:
+    """调用编辑器自动布线。前提：已有板框，且焊盘已设置网络。"""
+    v = editor.invoke("return await eda.pcb_Document.autoRouting();", timeout_ms=600_000)
+    return v if isinstance(v, dict) else {"success": False, "raw": v}
 
 
 def has_outline(editor: Editor) -> bool:

@@ -45,6 +45,7 @@ class RunResult:
     placements: list[dict] = field(default_factory=list)
     run_dir: str | None = None
     decisions_provenance: str | None = None  # model / fake / sample；None 表示没给决策文件
+    outline: str | None = None  # existing / created；None 表示没有板框
 
     def as_dict(self) -> dict:
         return {
@@ -56,6 +57,7 @@ class RunResult:
             "pcbDesignator": self.pcb_designator,
             "pinSummary": self.pin_summary,
             "decisionsProvenance": self.decisions_provenance,
+            "outline": self.outline,
             "mapping": self.mapping,
             "imported": self.imported,
             "drcTotal": self.drc_total,
@@ -192,11 +194,16 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
     res.pin_summary = summary(entries)
     assert_complete(entries)
 
-    # 5) 板框检查（无板框时 DRC/自动布线结果不可靠）
-    if not pcb.has_outline(editor):
-        res.warnings.append(
-            "PCB 没有板框：请先在 GUI 里画板框（API 侧无法创建），否则 DRC 与自动布线结果不可靠"
-        )
+    # 5) 板框：没有就按器件包围盒自动画一个（无板框时 DRC/自动布线结果不可靠）
+    if pcb.has_outline(editor):
+        res.outline = "existing"
+    else:
+        made = pcb.create_board_outline(editor)
+        if made.get("created"):
+            res.outline = "created"
+        else:
+            res.outline = None
+            res.warnings.append(f"PCB 没有板框，且自动创建失败：{made.get('reason', made)}")
 
     # 6) DRC
     _, drc = pcb.drc_clean(editor)
