@@ -1,131 +1,124 @@
-# code2board · 码到板成
+# 码到板成 Code2Board
 
-把 STM32 固件工程和面包板原型，自动转成可直接打样的立创 EDA 工程，
-并用机器校验保证「板上引脚与固件逐一对应（0 差异）」。
+#嘉立创EDA AI生态热身赛
 
-> 参赛项目 · 立创杯（报名立项中）
-> 目标不是"让 AI 画一块板"，而是**把设计意图变成可审查、可复现、可校验收的工程文件**。
+> 把已经跑通的 STM32 固件原型，变成可以在嘉立创下单的电路板，并用机器校验保证**板上引脚与固件逐一对应（0 差异）**，原固件不改一行。
 
-## 当前状态
+- **输入**：STM32CubeMX `.ioc` + 固件源码（后续：Arduino/STM32duino 代码、面包板照片）
+- **输出**：嘉立创EDA专业版工程、DRC 报告、Gerber / BOM / 坐标文件，以及记录每个决策来源的 `decisions.json`
+- **原则**：大模型做决策（从固件推断接了什么模块、选型、布局），规则做把关（引脚契约、I2C 地址认领、DRC、决策来源）
+
+## 当前状态（2026-12-05，如实标注）
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| **M0 技术验证** | 编辑器 API 能力边界（S0–S5 六项） | ✅ 完成，结论见 `docs/S*-实测结论.md` |
-| **M1 主链路** | `.ioc` → 器件 → 引脚契约 → PCB → DRC → 三件导出 | ✅ **端到端跑通**（引脚 6/6） |
-| **M2 知识库** | 9 个模块 + STM32 最小系统模板 + BOM + 冲突机检 | ✅ 完成 |
-| **M3 照片识别** | 面包板观测 → 器件匹配 → 连线校验 | ✅ 本地链路通，待接视觉模型 |
-| **M4/M5** | 大模型意图推断、打磨与提交 | ⚠️ 代码就绪，**待模型 key** |
+| M0 技术验证 | 编辑器 API 能力边界（S0–S5） | ✅ 完成，见 `docs/S*-实测结论.md` |
+| M1 主链路（编辑器侧） | `.ioc` → 放置器件 → 引脚契约 → 导入 PCB → 板框 → DRC → 导出 | ✅ 实机跑通，引脚契约 6/6、6/6、5/5 |
+| M1 意图推断（大模型） | 固件源码 → 模块清单 → 规则校验 → `decisions.json` | ⚠️ 代码与测试完成，**尚未用真实模型跑过** |
+| 自动布线 | 板框（API 自动画）+ `autoRouting` | ⚠️ 测试工程上 1 个网络布通；主流程还没批量给焊盘设网络 |
+| M2 知识库 | 9 个模块 + STM32F103 最小系统模板 + BOM + 冲突检查 | ✅ 载板模式可用 |
+| M3 照片识别 | 观测 JSON → 器件匹配 → 连线校验 | ⚠️ 只有规则部分；输入是手写观测样例，**尚未接视觉模型** |
+| 案例 | case1 有固件源码；case2/case3 目前只有 `.ioc` | ⚠️ 进行中 |
 
-## 五条命令
+> 关于样例：`cases/*/decisions.sample.json` 和 `breadboard.sample.json` 都是**手写样例**，用于开发和测试，不是模型输出。
+> `c2b run` 默认拒绝非真实模型产出的决策文件；调试时需显式加 `--allow-sample`，运行记录会标注来源。
 
-```bash
+## 命令
+
+```powershell
+pip install -e .[dev,models]
+
 # 1) 解析 CubeMX 工程
 python -m code2board.cli_main parse-ioc cases\case1_ioc\case1.ioc
 
-# 2) 编辑器侧主链路（需嘉立创EDA 客户端打开着）
-python -m code2board.cli_main run cases\case1_ioc\case1.ioc          # 不传 --page 会自动选页
-python -m code2board.cli_main run cases\case1_ioc\case1.ioc --page <页uuid>   # 指定页
-#    带 --decisions 会把外设模块也自动放到原理图上：
-python -m code2board.cli_main run cases\case2_ioc\case2.ioc --page <页uuid> \
-  --decisions cases\case2_ioc\decisions.sample.json
-#    → 引脚契约、外设放置(含候选清单与电压校验)、PCB 导入、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
+# 2) 大模型意图推断（需要密钥，厂商见 code2board/agent/vendors.toml）
+$env:DEEPSEEK_API_KEY = "<你的密钥>"; $env:C2B_MODEL_DEEPSEEK = "<模型名>"
+python -m code2board.cli_main intent --ioc cases\case1_ioc\case1.ioc --src cases\case1_ioc\firmware --model deepseek --out runs\case1.decisions.json
 
-# 3) 决策转 BOM（纯本地，不需要编辑器）
+# 3) 编辑器侧主链路（需嘉立创EDA专业版客户端打开着）
+python -m code2board.cli_main run cases\case1_ioc\case1.ioc --decisions runs\case1.decisions.json
+#    → 引脚契约、外设放置、PCB 导入、板框（没有就自动画）、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
+
+# 4) 决策转 BOM 与冲突报告（纯本地）
 python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip-level]
 
-# 4) 面包板观测校验（不调模型）
+# 5) 面包板观测校验（纯本地，不调模型）
 python -m code2board.cli_main vision cases\case1_ioc\breadboard.sample.json --ioc cases\case1_ioc\case1.ioc
-#    建议必带 --ioc：不带就不知道 MCU 引脚，所有连线都会被判"端点未知"（实测 0/7 而非 6/7）
-#    退出码：0=全部解析成功；5=存在待确认器件或 BAD 连线（不是崩溃，可用于 CI 判定）
+#    退出码：0=全部解析成功；5=存在待确认器件或错误连线
 
-# 5) 环境自检
+# 6) 环境自检
 python -m code2board.cli_main doctor
 
-# 测试
-python -m pytest -q    # 83 passed
+# 测试（不需要编辑器和密钥）
+python -m pytest -q
 ```
 
 ## 三个案例
 
-| 案例 | 类型 | 关键器件 |
-|---|---|---|
-| `cases/case1_ioc` | I2C 组合 | OLED(SSD1306) + SHT30 + 按键 + LED + USB 串口 |
-| `cases/case2_ioc` | 单总线 + 开关类 | DHT11 + 继电器 + 有源蜂鸣器 + LED + USB 串口 |
-| `cases/case3_ioc` | 模拟量 | 电位器(ADC1_IN1) + 串口调试 + LED |
-
-三个案例的 `.ioc` 都能解析出正确引脚；case1/case2 附带 `decisions.sample.json` 可直接跑 `plan`。
+| 案例 | 类型 | 关键器件 | 现状 |
+|---|---|---|---|
+| `cases/case1_ioc` | I2C 组合 | OLED(SSD1306 0x3C) + SHT30(0x44) + 按键 + LED + USB 串口 | `.ioc` + HAL 固件源码（手写样例，待换成 CubeMX 实际工程） |
+| `cases/case2_ioc` | 单总线 + 开关类 | DHT11 + 继电器 + 有源蜂鸣器 + LED + USB 串口 | 只有 `.ioc`，待补固件 |
+| `cases/case3_ioc` | 模拟量 | 电位器(ADC1_IN1) + 串口调试 + LED | 只有 `.ioc`，待补固件 |
 
 ## 核心设计
 
-### 1. 引脚契约是唯一真相
+### 1. 引脚契约
 
 ```
 .ioc 引脚名  →  符号 pinNumber  →  PCB padNumber
      PA9           30                pad 30
 ```
 
-三层都用稳定接口读取，**不依赖网络名（net）**。这条链在 case1 上实测 **6/6 一致**。
+三层都是静态属性，不依赖编辑器里更新不稳定的网络名。
 
-之所以这么设计：编辑器 API 的 `sch_Netlist.pins[].net` 更新不稳定（同一条件两次结果可能不同），
-而引脚编号是静态属性，永远可读。
+### 2. 大模型决策必须过规则
 
-### 2. 知识库存意图，不存货号
+意图推断的每个结论都带「文件:行号」证据，规则层检查：模块类型在知识库内、引脚在 `.ioc` 里且功能匹配、每个用户引脚都被解释、**固件里出现的每个 I2C 地址都有模块认领**、同一总线地址不冲突。不通过就带着问题清单让模型重试，仍不通过则停止；没配模型时直接停止，不走默认值。
 
-模块 YAML 里只写检索关键词（`query: "0.96 OLED I2C 模块"`），
-运行时用 `lib_Device.search()` 查真实料号，再过符号质量校验。
-理由：手写料号极易出错（曾经把 RP2040 的编号当成 STM32 用），而运行时查还能自然处理缺货。
+### 3. 知识库存意图，不存料号
 
-### 3. 视觉只产出观测
+模块 YAML 只写检索关键词，运行时用 `lib_Device.search()` 查真实料号，再过名称与电压校验。
 
-照片识别拆成两段：视觉模型只负责"看到什么"（`ComponentObs` / `WireObs`），
-匹配与校验由知识库完成。匹配不上的器件必须标"待确认"，**不许硬猜**。
-
-## 能力边界（哪些必须人工）
+## 能力边界
 
 | 环节 | 自动化 | 说明 |
 |---|---|---|
-| `.ioc` 解析 | ✅ | 引脚、外设、时钟 |
-| 器件放置（MCU + 外设） | ✅ | 按知识库检索词，带候选审查与电压校验 |
-| 引脚契约校验 | ✅ | `.ioc → pinNumber → padNumber` |
-| 导入 PCB / 自动布局 / DRC | ✅ | `autoLayout` 实测 16 元件 9.3 秒 |
-| 三件导出 | ✅ | Gerber / BOM / 坐标 |
-| **可制造性检查（DFM）** | ❌ **本版本不可用** | 社区版限制（`NOT_PRIVATE`），见 `docs/DFM不可用.md` |
-| **画板框** | ❌ **必须人工** | API 六种形态全失败，见 `docs/板框API最终结论.md` |
-| **自动布线** | ⚠️ 待板框 | `autoRouting` 可调，但无板框时 `duration=0` 立即返回 |
-| **意图推断** | ⚠️ 待 key | 代码零依赖就绪，缺 `DEEPSEEK_API_KEY` |
-| **下单** | ❌ 人工 | 需在立创下单页确认工艺参数 |
+| `.ioc` 解析、器件放置、引脚契约 | ✅ | |
+| 导入 PCB / 自动布局 / DRC / 三件导出 | ✅ | `autoLayout` 实测 16 元件 9.3 秒 |
+| 画板框 | ✅ | `pcb_PrimitivePolyline.create("", 11, polygon, 10, false)`，见 `docs/板框API最终结论.md` |
+| 自动布线 | ⚠️ | 有板框后可布通；主流程待补「按网表设置焊盘网络」 |
+| 可制造性检查（DFM） | ❌ | 当前客户端版本限制（`NOT_PRIVATE`），见 `docs/DFM不可用.md` |
+| 下单 | 人工 | 需在嘉立创下单页确认工艺参数 |
 
-板框之所以不做自动化：**板框尺寸是设计输入，不是可推导的产物**。每块板的尺寸由外壳、装配方式决定，
-程序无法从固件推断。把它当人工步骤比强行自动化更合理。
-
-## 关键实测结论（别推翻重试）
+## 关键实测结论
 
 | 现象 | 真相 |
 |---|---|
-| `importChanges()` 返回 true | 无参时什么都不导入，必须 `(schematicUuid, True)` |
+| `importChanges()` 返回 true | 无参时什么都不导入，必须 `(schematicUuid, true)`，且要循环到器件数稳定 |
 | `createNetLabel()` 返回 true | 不代表连上引脚 |
-| 创建器件挂死 300 秒 | 没有活动文档，先 `openDocument(page)` |
-| `pinType` 全 `Undefined` 的符号 | 不参与电气网表，选型阶段就该拦 |
-| `createProject` | 云端操作，当前网络下会阻塞数分钟 |
+| 创建器件挂死 | 没有活动文档，先 `openDocument(page)` |
+| `createProject` 后操作落到旧工程 | 必须紧跟 `openProject` |
+| `Polyline.create` 报 `getSource is not a function` | 少传了第一个参数 net，参数整体错位 |
 
-完整清单见 `.dsh-handoff.md`。
+完整记录见 `docs/证据清单.md` 与 `docs/过程记录/`。
 
 ## 目录
 
 ```
 code2board/
-  ingest/    .ioc 解析
+  ingest/    .ioc 解析、固件线索提取
+  agent/     模型适配（Claude + OpenAI 兼容 9 家）、决策文件、意图推断
   eda/       编辑器 API 封装（editor / schematic / pcb / export）
   verify/    引脚契约、几何推网络
   synth/     主链流水线、BOM 生成、决策转 BOM
-  kb/        模块与 MCU 知识库（YAML + 加载器 + 选型校验）
+  kb/        模块与 MCU 知识库
   vision/    面包板观测与匹配
-  agent/     大模型意图推断（待 key）
-cases/       三个案例的 .ioc 与决策样例
-docs/        实测结论、规划、验证清单
-runs/        每次运行的产物（gitignore）
+cases/       三个案例
+docs/        立项说明、规划、实测结论
+spikes/      技术验证脚本
 ```
 
 ## 许可
 
-内部项目，暂未公开授权。
+MIT，见 [LICENSE](LICENSE)。
