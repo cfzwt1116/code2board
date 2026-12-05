@@ -6,8 +6,10 @@ from pathlib import Path
 
 from code2board.cli_main import main
 
-IOC = Path(r"D:\code2board\cases\case1_ioc\case1.ioc")
-DEC = Path(r"D:\code2board\cases\case1_ioc\decisions.sample.json")
+ROOT = Path(__file__).resolve().parents[1]
+
+IOC = ROOT / "cases" / "case1_ioc" / "case1.ioc"
+DEC = ROOT / "cases" / "case1_ioc" / "decisions.sample.json"
 
 
 def test_missing_file_returns_2(capsys):
@@ -46,14 +48,14 @@ def test_valid_parse_ioc_returns_0():
 
 def test_vision_without_ioc_prints_warning(capsys):
     """不带 --ioc 时 MCU 引脚不可识别，必须提示，否则用户会把 0/N 误读成接线全错。"""
-    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    obs = ROOT / "cases" / "case1_ioc" / "breadboard.sample.json"
     main(["vision", str(obs)])
     err = capsys.readouterr().err
     assert "未提供 --ioc" in err
 
 
 def test_vision_with_ioc_has_no_warning(capsys):
-    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    obs = ROOT / "cases" / "case1_ioc" / "breadboard.sample.json"
     main(["vision", str(obs), "--ioc", str(IOC)])
     err = capsys.readouterr().err
     assert "未提供 --ioc" not in err
@@ -61,7 +63,7 @@ def test_vision_with_ioc_has_no_warning(capsys):
 
 def test_vision_unresolved_returns_5():
     """样本里有待确认器件与 BAD 连线 -> 返回 5（表示待人工确认，不是崩溃）。"""
-    obs = Path(r"D:\code2board\cases\case1_ioc\breadboard.sample.json")
+    obs = ROOT / "cases" / "case1_ioc" / "breadboard.sample.json"
     assert main(["vision", str(obs), "--ioc", str(IOC)]) == 5
 
 

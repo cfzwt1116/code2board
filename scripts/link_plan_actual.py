@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-PLAN = Path(r"D:\code2board\docs\规划.md")
+ROOT = Path(__file__).resolve().parents[1]
+
+PLAN = ROOT / "docs" / "规划.md"
 LINE = "\n\n---\n\n> 实际进度与里程碑对齐见 [进度与里程碑实况.md](./进度与里程碑实况.md)（2026-12-04 更新）。\n"
 
 text = PLAN.read_text(encoding="utf-8")

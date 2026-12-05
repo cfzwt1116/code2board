@@ -15,7 +15,9 @@ import pytest
 
 from code2board.synth.pipeline import run_ioc
 
-IOC = Path(r"D:\code2board\cases\case1_ioc\case1.ioc")
+ROOT = Path(__file__).resolve().parents[1]
+
+IOC = ROOT / "cases" / "case1_ioc" / "case1.ioc"
 PAGE = "page-1"
 PCB = "pcb-1"
 

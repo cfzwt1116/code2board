@@ -5,7 +5,9 @@ from code2board.agent.decisions import Decisions
 from code2board.kb.loader import load_mcu
 from code2board.synth.plan import plan_from_decisions
 
-SAMPLE = Path(r"D:\code2board\cases\case1_ioc\decisions.sample.json")
+ROOT = Path(__file__).resolve().parents[1]
+
+SAMPLE = ROOT / "cases" / "case1_ioc" / "decisions.sample.json"
 
 
 def _mcu():

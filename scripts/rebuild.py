@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 import time
 
-sys.path.insert(0, r"D:\code2board")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from code2board.eda.editor import Editor  # noqa: E402
 
 NAME = f"c2b-r82-{int(time.time())}"

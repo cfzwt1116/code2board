@@ -212,7 +212,7 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
     # 7) 导出
     if do_export:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        out_dir = Path(art_dir) if art_dir else Path(r"D:\code2board\runs") / stamp
+        out_dir = Path(art_dir) if art_dir else Path("runs") / stamp
         try:
             res.artifacts = export.save_all(editor, out_dir)
         except Exception as e:  # 导出失败不阻断主结论
