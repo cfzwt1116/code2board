@@ -63,9 +63,22 @@ python -m pytest -q
 
 | 案例 | 类型 | 关键器件 | 现状 |
 |---|---|---|---|
-| `cases/case1_ioc` | I2C 组合 | OLED(SSD1306 0x3C) + SHT30(0x44) + 按键 + LED + USB 串口 | `.ioc` + HAL 固件源码（手写样例，待换成 CubeMX 实际工程） |
-| `cases/case2_ioc` | 单总线 + 开关类 | DHT11 + 继电器 + 有源蜂鸣器 + LED + USB 串口 | 只有 `.ioc`，待补固件 |
-| `cases/case3_ioc` | 模拟量 | 电位器(ADC1_IN1) + 串口调试 + LED | 只有 `.ioc`，待补固件 |
+| `cases/case1_ioc` | I2C 组合 | OLED(SSD1306 0x3C) + SHT30(0x44) + 按键 + LED + USB 串口 | `.ioc` + HAL 固件源码（手写样例；rev2-1：25 器件 / 15 网络） |
+| `cases/case2_ioc` | 单总线 + 开关类 | DHT11 + 继电器 + 有源蜂鸣器 + LED + USB 串口 | `.ioc` + 固件源码（手写样例；rev2-2：25 器件 / 15 网络） |
+| `cases/case3_ioc` | 模拟量 | 电位器(ADC1_IN1) + 串口调试 + LED | `.ioc` + 固件源码（手写样例；rev2-3：21 器件 / 14 网络） |
+
+三案例固件均可经 `python cases/build.py` 用 arm-none-eabi-gcc 交叉编译（`runs/firmware/caseN/firmware.elf`）。
+
+## 成果预览（rev2-1 · case1）
+
+![rev2-1 原理图](docs/images/rev2-1-schematic.png)
+
+![rev2-1 PCB 布线](docs/images/rev2-1-pcb.png)
+
+![rev2-1 3D 预览](docs/images/rev2-1-assembly.png)
+
+> 25 器件 / 15 网络 / DRC 0；铜层 15 网络全连通；BOM 25 / 坐标 25 / 飞针 106 / 安装孔 4 / 过孔 8。
+> 三案例（rev2-1 / rev2-2 / rev2-3）的完整产物与核验记录在 `runs/rev2-N/verify.json`。
 
 ## 核心设计
 

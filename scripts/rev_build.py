@@ -72,6 +72,12 @@ def verify(design, root: Path) -> dict:
     cli = LcedaCli()
     path = root / "C2B" / "C2B.eprj3"
     with isolated(cli, path) as editor:
+        open_doc(editor, pcb=False)
+        for kind in ("schematic.svg", "schematic.png"):
+            try:
+                save_preview(editor, kind, root)
+            except Exception as exc:  # noqa: BLE001
+                print(f"原理图预览失败 {kind}: {exc}", flush=True)
         open_doc(editor, pcb=True)
         report = drc(editor)
         print("DRC:", report, flush=True)

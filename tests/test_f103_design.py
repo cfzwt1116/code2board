@@ -50,6 +50,51 @@ def test_header_width_must_match_pin_count():
         d.header("J1", "X", ["GND", "VCC", "SIG", "A", "B", "C"], 0, 0, "")  # 6 个端点无对应排针
 
 
+def _actual(design):
+    """按 check_terminals 期望的读回结构，从设计本身构造一份「正确」的读回。"""
+    out = {}
+    for p in design.parts:
+        if p.ref == "U1":
+            pads = {str(i): {"name": NAMES[i - 1] + "-X", "net": p.pins.get(str(i), "")}
+                    for i in range(1, 49)}
+        else:
+            pads = {k: {"name": k, "net": v} for k, v in p.pins.items()}
+        out[p.ref] = {"lcsc": p.lcsc, "pins": pads}
+    return out
+
+
+def test_check_terminals_accepts_matching_readback():
+    from code2board.eda.generate import check_terminals
+
+    ir = parse_ioc(CASE1 / "case1.ioc")
+    d = synthesize(ir, _decisions())
+    check_terminals(d, _actual(d))
+
+
+def test_check_terminals_rejects_wrong_net():
+    from code2board.eda.editor import EditorError
+    from code2board.eda.generate import check_terminals
+
+    ir = parse_ioc(CASE1 / "case1.ioc")
+    d = synthesize(ir, _decisions())
+    actual = _actual(d)
+    actual["U1"]["pins"]["30"]["net"] = "WRONG"
+    with pytest.raises(EditorError, match="逐针核验失败"):
+        check_terminals(d, actual)
+
+
+def test_check_terminals_rejects_missing_part():
+    from code2board.eda.editor import EditorError
+    from code2board.eda.generate import check_terminals
+
+    ir = parse_ioc(CASE1 / "case1.ioc")
+    d = synthesize(ir, _decisions())
+    actual = _actual(d)
+    actual.pop("U1")
+    with pytest.raises(EditorError, match="位号不一致"):
+        check_terminals(d, actual)
+
+
 def test_unsupported_module_interface_is_rejected():
     from code2board.agent.decisions import ModuleDecision
 
