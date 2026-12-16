@@ -21,6 +21,8 @@
 | M3 照片识别 | 观测 JSON → 器件匹配 → 连线校验 | ⚠️ 只有规则部分；输入是手写观测样例，**尚未接视觉模型** |
 | 案例 | 三案例均为 `.ioc` + 固件源码 | ✅ 固件经 arm-none-eabi-gcc 交叉编译通过（`cases/build.py`） |
 
+> 逐条验收结果（对照立项说明 12 条目标）见 [`docs/验收结果.md`](docs/验收结果.md)。
+
 > 关于样例：`cases/*/decisions.sample.json` 和 `breadboard.sample.json` 都是**手写样例**，用于开发和测试，不是模型输出。
 > `c2b run` 默认拒绝非真实模型产出的决策文件；调试时需显式加 `--allow-sample`，运行记录会标注来源。
 
