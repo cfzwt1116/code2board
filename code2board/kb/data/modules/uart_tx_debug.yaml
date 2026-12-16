@@ -1,0 +1,13 @@
+id: uart_tx_debug
+name: 串口日志输出（仅 TX 和 GND）
+bus: uart
+pins: [TX]
+evidence:
+  calls: [HAL_UART_Transmit]
+carrier:
+  headers: ["2P 2.54"]
+  query: "排针 1x2 2.54"
+limits:
+  supply: [3.0, 3.6]
+checks:
+  - TX 接 3.3V 串口适配器的 RX，并共地

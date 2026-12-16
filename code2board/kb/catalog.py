@@ -40,6 +40,7 @@ CATALOG: dict[str, ModuleType] = {
         ModuleType("potentiometer", "电位器（ADC 输入）", "analog", ("ADC",), (), "ADC 通道"),
         ModuleType("usb_uart_debug", "USB 转串口调试口（CH340 + Type-C）", "uart", ("TX", "RX"), (),
                    "printf/HAL_UART_Transmit 输出日志"),
+        ModuleType("uart_tx_debug", "单向串口日志输出", "uart", ("TX",), (), "只有 TX，标签 TX_DEBUG 或日志输出"),
         ModuleType("unknown", "无法确定的模块（必须由用户确认）", "any", (), (), "证据不足时使用，不要硬猜"),
     )
 }

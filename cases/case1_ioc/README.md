@@ -2,23 +2,22 @@
 
 STM32F103C8T6 + SSD1306 OLED（I2C1，0x3C）+ SHT30（I2C1，0x44）+ USART1 调试口 + LED（PC13）+ 按键（PB12）。
 
-> ⚠️ 当前的 `case1.ioc` 和 `firmware/` 是**手写样例**，只用于开发解析器和意图推断。
-> M1 结束前会换成 CubeMX 实际生成并在开发板上跑通的工程。
+> .ioc 是手写的 CubeMX 格式测试输入。固件使用 STM32CubeF1 HAL，包含 SSD1306 页面写入和 SHT30 CRC 校验。已交叉编译，尚未上板验证。见[三组案例说明](../README.md)。
 
 ## 运行
 
 ```powershell
-pip install -e .[models]
-$env:ANTHROPIC_API_KEY = "你的密钥"     # 或其它厂商，见 code2board/agent/vendors.toml
+python -m pip install -e .
+python cases/build.py --case 1
 c2b parse-ioc cases/case1_ioc/case1.ioc
-c2b intent --ioc cases/case1_ioc/case1.ioc --src cases/case1_ioc/firmware --model anthropic --out cases/case1_ioc/decisions.json
+c2b intent --ioc cases/case1_ioc/case1.ioc --src cases/case1_ioc/firmware --model ollama --out runs/inference/1.json
 ```
 
 ## 预期（意图推断）
 
 | 模块 | 类型 | 引脚 | 依据 |
 |---|---|---|---|
-| OLED | ssd1306_oled_i2c @0x3C | PB6/PB7 | `App/ssd1306.c:4` |
+| OLED | ssd1306_oled_i2c @0x3C | PB6/PB7 | `App/ssd1306.c:5` |
 | 温湿度 | sht30_i2c @0x44 | PB6/PB7 | `App/sht30.c:4` |
 | 指示灯 | led | PC13 | `LED_Pin` + `HAL_GPIO_TogglePin` |
 | 按键 | button | PB12 | `KEY_Pin` + `HAL_GPIO_ReadPin` |

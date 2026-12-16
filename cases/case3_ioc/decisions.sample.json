@@ -25,6 +25,15 @@
    "needs_confirmation": false
   },
   {
+   "id": "uart2",
+   "module_type": "uart_tx_debug",
+   "bus": "USART2",
+   "pins": {"TX": "PA2"},
+   "confidence": 0.88,
+   "evidence": [{"source": "ioc:PA2", "quote": "PA2.GPIO_Label=TX_DEBUG"}],
+   "rationale": "USART2 只配置 TX 输出日志"
+  },
+  {
    "id": "led1",
    "module_type": "led",
    "bus": null,
