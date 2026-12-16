@@ -109,6 +109,17 @@ def validate(ir: BoardIR, modules: list[ModuleDecision], clues: FirmwareClues | 
         for p in ir.pins:
             if p.label in clues.gpio_labels and clues.gpio_labels[p.label] != p.pin:
                 issues.append(f"{p.label} 的引脚冲突：固件 {clues.gpio_labels[p.label]}，.ioc {p.pin}")
+        # 固件里的 GPIO 标签（LED/KEY/RELAY/BEEP/DHT/POT）与判出的模块类型要对得上，
+        # 否则小模型可能把 LED 说成 relay 而仅凭「都是 GPIO 输出」通过类型校验。
+        label_types = {"LED": "led", "KEY": "button", "RELAY": "relay", "BEEP": "buzzer_active",
+                       "DHT": "dht11", "POT": "potentiometer"}
+        pin_label = {v: k for k, v in clues.gpio_labels.items()}
+        for m in modules:
+            for pin in m.pins.values():
+                lab = pin_label.get(pin)
+                want = label_types.get((lab or "").upper())
+                if want and m.module_type != want:
+                    issues.append(f"{m.id}: {pin} 的固件标签是 {lab}，模块类型应为 {want}，实际 {m.module_type}")
     owners: dict[str, list[ModuleDecision]] = {}
     addresses: dict[tuple[str, str], str] = {}
 
