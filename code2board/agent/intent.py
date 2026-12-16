@@ -10,11 +10,14 @@
 from __future__ import annotations
 
 import json
+import time
+from hashlib import sha256
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from code2board.agent.decisions import Decisions, ModelInfo, ModuleDecision, digest_inputs
+from code2board.agent.decisions import Attempt, Decisions, ModelInfo, ModuleDecision, digest_inputs
+from code2board.agent.endpoints import endpoints, materialize, request
 from code2board.agent.models import ChatModel, ModelUnavailable, extract_json
 from code2board.ingest.firmware_scan import FirmwareClues
 from code2board.ir import BoardIR, PinKind
@@ -96,15 +99,22 @@ def validate(ir: BoardIR, modules: list[ModuleDecision], clues: FirmwareClues | 
     # 固件里出现的每个 I2C 地址都必须有模块认领：
     # 同一总线上的器件共用 SCL/SDA，光靠「引脚都被解释」发现不了漏掉的 I2C 器件。
     if clues is not None:
-        claimed = {_norm_addr(m.address) for m in modules if m.address}
+        claimed = {_norm_addr(m.address) for m in modules if m.address and (m.bus or "").startswith("I2C")
+                   and m.module_type in CATALOG and CATALOG[m.module_type].interface in ("i2c", "any")}
         for c in clues.i2c_addresses:
             if _norm_addr(c.value_7bit) not in claimed:
                 issues.append(f"固件 {c.source} 用到 I2C 地址 {c.value_7bit}（{c.text}），但没有模块认领")
     pin_map = ir.pin_map()
+    if clues:
+        for p in ir.pins:
+            if p.label in clues.gpio_labels and clues.gpio_labels[p.label] != p.pin:
+                issues.append(f"{p.label} 的引脚冲突：固件 {clues.gpio_labels[p.label]}，.ioc {p.pin}")
     owners: dict[str, list[ModuleDecision]] = {}
     addresses: dict[tuple[str, str], str] = {}
 
     ids = [m.id for m in modules]
+    if not modules:
+        issues.append("没有可用模块")
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
         issues.append(f"模块 id 重复：{dup}")
 
@@ -115,12 +125,21 @@ def validate(ir: BoardIR, modules: list[ModuleDecision], clues: FirmwareClues | 
             continue
         if mt.pins and set(m.pins) != set(mt.pins):
             issues.append(f"{m.id}: pins 键应为 {sorted(mt.pins)}，实际 {sorted(m.pins)}")
+        if not m.id.strip() or not m.pins:
+            issues.append("模块 id 和引脚不能为空")
+        if m.address is not None and mt.interface not in ("i2c", "any"):
+            issues.append(f"{m.id}: 非 I2C 模块不能填写地址 {m.address}")
+        peripherals = {pin_map[v].peripheral for v in m.pins.values() if v in pin_map}
+        if mt.interface in ("uart", "analog") and (len(peripherals) != 1 or (m.bus and m.bus not in peripherals)):
+            issues.append(f"{m.id}: 外设与引脚不匹配 {m.bus}")
         for func, pin in m.pins.items():
             p = pin_map.get(pin)
             if p is None:
                 issues.append(f"{m.id}: 引脚 {pin} 在 .ioc 中未分配")
                 continue
             owners.setdefault(pin, []).append(m)
+            if p.kind in _SYSTEM_KINDS:
+                issues.append(f"{m.id}: {pin} 是系统保留引脚")
             if mt.interface == "i2c":
                 if p.peripheral != m.bus or p.function != func:
                     issues.append(f"{m.id}: {pin} 是 {p.signal}，不是 {m.bus}_{func}")
@@ -142,6 +161,10 @@ def validate(ir: BoardIR, modules: list[ModuleDecision], clues: FirmwareClues | 
                 issues.append(f"{m.id}: I2C 模块必须填写 bus 和 address")
             else:
                 key = (m.bus, _norm_addr(m.address))
+                if key[1] not in mt.i2c_addresses:
+                    issues.append(f"{m.id}: {m.module_type} 不支持地址 {m.address}")
+                if clues and key[1] not in {c.value_7bit for c in clues.i2c_addresses}:
+                    issues.append(f"{m.id}: 固件没有提供地址 {m.address} 的依据")
                 if key in addresses:
                     issues.append(f"{m.id}: 与 {addresses[key]} 在 {m.bus} 上地址冲突 {m.address}")
                 addresses[key] = m.id
@@ -169,34 +192,53 @@ def infer_intent(
     if model is None:
         raise ModelUnavailable("意图推断需要大模型：请用 --model 指定厂商（见 code2board/agent/vendors.toml）")
 
-    user = build_user_prompt(ir, clues)
+    structured = getattr(model, "complete_json", None)
+    if structured:
+        try:
+            groups = endpoints(ir, clues)
+        except ValueError as e:
+            raise IntentError([str(e)]) from e
+        user, schema = request(groups)
+        system = "你是嵌入式工程师，阅读固件证据判断每个端口连接的器件。按给出的 JSON Schema 回答。"
+    else:
+        system, user, schema = SYSTEM_PROMPT, build_user_prompt(ir, clues), None
+    attempts: list[Attempt] = []
     issues: list[str] = []
-    reply_model = model.model
     for _ in range(max_attempts):
         prompt = user if not issues else (
             user + "\n\n上一次输出没有通过校验，请修正以下问题后重新输出完整 JSON：\n- " + "\n- ".join(issues)
         )
-        reply = model.complete(SYSTEM_PROMPT, prompt)
-        reply_model = reply.model
+        start = time.monotonic()
+        reply = structured(system, prompt, schema) if structured else model.complete(system, prompt)
+        attempt = Attempt(
+            prompt_sha256=sha256(json.dumps([system, prompt, schema], sort_keys=True).encode()).hexdigest(),
+            response_sha256=sha256(reply.text.encode()).hexdigest(), model=reply.model,
+            elapsed_ms=round((time.monotonic() - start) * 1000),
+            input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
+        )
+        attempts.append(attempt)
         try:
             data = extract_json(reply.text)
-            modules = [ModuleDecision.model_validate(m) for m in data.get("modules", [])]
+            modules = materialize(groups, data) if structured else [
+                ModuleDecision.model_validate(m) for m in data.get("modules", [])]
+            issues = validate(ir, modules, clues)
         except ValidationError as e:  # 必须在 ValueError 之前：它是 ValueError 的子类
-            issues = [f"字段不符合格式：{e.errors()[:3]}"]
-            continue
+            issues = [f"字段不符合格式：{e.errors(include_input=False)[:3]}"]
         except (ValueError, AttributeError, TypeError) as e:
-            issues = [f"输出不是合法 JSON：{e}"]
-            continue
-        issues = validate(ir, modules, clues)
+            issues = [f"输出格式错误：{e}"]
+        attempt.issues = issues.copy()
         if not issues:
             for m in modules:
                 if m.confidence < CONFIRM_THRESHOLD or m.module_type == "unknown":
                     m.needs_confirmation = True
-            return Decisions(
+            result = Decisions(
                 input_digest=input_digest,
                 intent=sorted(modules, key=lambda m: m.id),
-                made_by=[ModelInfo(vendor=model.vendor, model=reply_model, step="intent")],
+                made_by=[ModelInfo(vendor=reply.vendor, model=reply.model, step="intent", digest=reply.digest)],
+                attempts=attempts,
             )
+            result.attempts[-1].decisions_sha256 = result.content_digest()
+            return result
     raise IntentError(issues)
 
 
@@ -206,5 +248,38 @@ def run_intent(ioc_path: Path, firmware_root: Path, model: ChatModel | None) -> 
 
     ir = parse_ioc(ioc_path)
     clues = scan_firmware(firmware_root)
+    if not clues.files:
+        raise IntentError([f"{firmware_root} 中没有可分析的固件源码"])
     digest = digest_inputs(collect_inputs(ioc_path, firmware_root, clues))
     return infer_intent(ir, clues, model, digest)
+
+
+def verify_inputs(ioc_path: Path, firmware_root: Path, decisions: Decisions) -> BoardIR:
+    """构建前重扫原始输入。决策文件可追溯，但哈希不能代替数字签名。"""
+    from code2board.ingest.firmware_scan import scan_firmware
+    from code2board.ingest.ioc_parser import parse_ioc
+
+    ir = parse_ioc(ioc_path)
+    clues = scan_firmware(firmware_root)
+    issues = validate(ir, decisions.intent, clues)
+    if decisions.schema_version != 1:
+        issues.append("决策格式版本不支持")
+    if not clues.files or digest_inputs(collect_inputs(ioc_path, firmware_root, clues)) != decisions.input_digest:
+        issues.append("输入摘要不符，请使用当前 .ioc 和固件重新推断")
+    if decisions.provenance() != "model" or not decisions.attempts or decisions.attempts[-1].issues:
+        issues.append("需要成功的真实模型推断记录")
+    if decisions.attempts and decisions.attempts[-1].decisions_sha256 != decisions.content_digest():
+        issues.append("决策内容已变更，请重新推断")
+    if not decisions.made_by or not any(
+        m.step == "intent" and m.model and decisions.attempts and m.model == decisions.attempts[-1].model
+        for m in decisions.made_by
+    ):
+        issues.append("模型版本与推断记录不符")
+    for m in decisions.intent:
+        if m.module_type == "unknown" or not m.evidence:
+            issues.append(f"{m.id} 缺少器件类型或依据")
+        if (m.needs_confirmation or m.confidence < CONFIRM_THRESHOLD) and not decisions.confirmed_by_user:
+            issues.append(f"{m.id} 需要人工确认")
+    if issues:
+        raise IntentError(issues)
+    return ir

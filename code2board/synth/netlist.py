@@ -91,7 +91,7 @@ def check_system_pin_conflict(assignments: Mapping[str, str], system_pins: Itera
             for pin, owner in assignments.items() if pin in sysp]
 
 
-def plan_bom(modules: Sequence[ModuleSpec], *, chip_level: bool = False) -> BomPlan:
+def plan_bom(modules: Sequence[ModuleSpec], *, chip_level: bool = False, check_defaults: bool = True) -> BomPlan:
     plan = BomPlan()
     for m in modules:
         if not chip_level:
@@ -125,7 +125,8 @@ def plan_bom(modules: Sequence[ModuleSpec], *, chip_level: bool = False) -> BomP
                 desc = str(part.get("note") or f"{m.name} / {role}")
                 plan.lines.append(BomLine(m.id, "chip", role, desc, query, qty))
 
-    plan.errors.extend(check_i2c_addresses(modules))
+    if check_defaults:
+        plan.errors.extend(check_i2c_addresses(modules))
     return plan
 
 

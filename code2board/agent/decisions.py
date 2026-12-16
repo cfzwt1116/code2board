@@ -38,6 +38,18 @@ class ModelInfo(BaseModel):
     model: str
     step: str = Field(description="哪一步的决策，例如 intent")
     at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    digest: str | None = None
+
+
+class Attempt(BaseModel):
+    prompt_sha256: str
+    response_sha256: str
+    elapsed_ms: int
+    model: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    issues: list[str] = Field(default_factory=list)
+    decisions_sha256: str | None = None
 
 
 class Decisions(BaseModel):
@@ -45,6 +57,7 @@ class Decisions(BaseModel):
     input_digest: str = Field(description="输入（.ioc + 固件源码）的哈希，防止决策文件和输入对不上")
     intent: list[ModuleDecision] = Field(default_factory=list)
     made_by: list[ModelInfo] = Field(default_factory=list)
+    attempts: list[Attempt] = Field(default_factory=list)
     confirmed_by_user: bool = False
 
     def content_digest(self) -> str:
@@ -65,11 +78,12 @@ class Decisions(BaseModel):
         vendors = {m.vendor for m in self.made_by if m.step == "intent"}
         if not vendors:
             return "sample"
-        if vendors <= {"fake"}:
+        if vendors & {"fake", "sample", ""}:
             return "fake"
         return "model"
 
     def save(self, path: str | Path) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(self.model_dump_json(indent=2), encoding="utf-8")
 
     @classmethod

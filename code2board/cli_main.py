@@ -54,12 +54,12 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
     except CliError as e:
         print(f"编辑器: {e}")
         print(f"\n结论：{len(problems) + 1} 个问题")
-        return 2
+        return 1
 
     r = cli.doctor()
     print(f"\n可执行文件：{cli.exe}")
     print(json.dumps({"ok": r.ok, "value": r.value, "error": r.error}, ensure_ascii=False, indent=2))
-    if not r.ok:
+    if not r.ok or (isinstance(r.value, dict) and r.value.get("connected") is False):
         problems.append("编辑器连接异常")
 
     if problems:
@@ -91,7 +91,7 @@ def _cmd_intent(args: argparse.Namespace) -> int:
         pins = " ".join(f"{k}={v}" for k, v in m.pins.items())
         addr = f" @{m.address}" if m.address else ""
         print(f"  {m.id:<8} {m.module_type:<20} {m.bus or '':<6}{addr:<7} {pins}  ({m.confidence:.2f}){flag}")
-    print(f"已写入 {out}")
+    print(f"已写入 {out}，推断 {len(d.attempts)} 次，用时 {sum(a.elapsed_ms for a in d.attempts) / 1000:.1f} 秒")
     return 0
 
 

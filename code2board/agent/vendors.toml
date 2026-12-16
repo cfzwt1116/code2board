@@ -4,6 +4,11 @@
 #   具体模型名以各厂商控制台为准，验证时会连同版本一起记录到运行记录里
 # - base_url：OpenAI 兼容接口地址，以各厂商官方文档为准
 
+[ollama]
+kind = "ollama"
+model = "qwen2.5:7b"
+vision = false
+
 [anthropic]
 kind = "anthropic"
 api_key_env = "ANTHROPIC_API_KEY"

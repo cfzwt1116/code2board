@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -42,6 +43,11 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
+@pytest.fixture(autouse=True)
+def without_sdk(monkeypatch):
+    monkeypatch.setitem(sys.modules, "openai", None)
+
+
 @pytest.fixture
 def server():
     srv = HTTPServer(("127.0.0.1", 0), _Handler)
@@ -52,6 +58,7 @@ def server():
     yield srv
     srv.shutdown()
     t.join(timeout=2)
+    srv.server_close()
 
 
 def _model(server, **kw):

@@ -36,6 +36,9 @@ class ModelReply:
     text: str
     vendor: str
     model: str
+    digest: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 @dataclass
@@ -162,6 +165,64 @@ class OpenAICompatModel:
         return ModelReply(text=text, vendor=self.vendor, model=data.get("model") or self.model)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class OllamaModel:
+    """只调用本机已有模型。禁用系统代理和 HTTP 重定向，不拉取模型。"""
+
+    vendor = "ollama"
+
+    def __init__(self, model: str, port: int = 11434, timeout: float = 150):
+        self.model = model
+        self.url = f"http://127.0.0.1:{int(port)}/api"
+        self.timeout = timeout
+        self.client = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+    def _request(self, endpoint: str, payload: dict | None = None) -> dict:
+        req = urllib.request.Request(
+            f"{self.url}/{endpoint}",
+            data=json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with self.client.open(req, timeout=self.timeout) as stream:
+                data = json.load(stream)
+        except urllib.error.HTTPError as e:
+            raise ModelUnavailable(f"Ollama HTTP {e.code}，请检查本机模型和版本") from e
+        except (OSError, ValueError) as e:
+            raise ModelUnavailable("本机 Ollama 无响应或数据无效，请检查 ollama serve 和 ollama list") from e
+        if not isinstance(data, dict) or data.get("error"):
+            raise ModelUnavailable("Ollama 返回错误")
+        return data
+
+    def complete_json(self, system: str, user: str, schema: dict | str) -> ModelReply:
+        local = next((m for m in self._request("tags").get("models", [])
+                      if m.get("name") in (self.model, self.model + ":latest")), None)
+        if not local or not local.get("digest") or local.get("remote_model") or local.get("remote_host"):
+            raise ModelUnavailable(f"未找到本地权重 {self.model}，请检查 ollama list 和 C2B_MODEL_OLLAMA")
+        data = self._request("chat", {
+            "model": local["name"],
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "format": schema,
+            "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 2200},
+        })
+        content = (data.get("message") or {}).get("content")
+        if (not data.get("done") or data.get("done_reason") == "length" or not content
+                or data.get("model") != local["name"] or data.get("remote_host")):
+            raise ModelUnavailable("本地模型响应不完整或版本与请求不一致")
+        return ModelReply(content, self.vendor, data["model"], local["digest"],
+                          data.get("prompt_eval_count"), data.get("eval_count"))
+
+    def complete(self, system: str, user: str, images: list[ImageInput] | None = None) -> ModelReply:
+        if images:
+            raise ModelUnavailable("本地适配器目前仅支持文本推断")
+        return self.complete_json(system, user, "json")
+
+
 @dataclass
 class FakeModel:
     """测试用：按顺序返回预设回复，或用函数根据输入生成回复；记录每次调用。"""
@@ -195,6 +256,8 @@ def load_model(name: str) -> ChatModel:
     model = os.environ.get(f"C2B_MODEL_{name.upper()}") or cfg.get("model")
     if not model:
         raise ModelUnavailable(f"{name} 未指定模型名：在 vendors.toml 填写，或设置环境变量 C2B_MODEL_{name.upper()}")
+    if cfg["kind"] == "ollama":
+        return OllamaModel(model=model)
     key = os.environ.get(cfg["api_key_env"])
     if cfg["kind"] == "anthropic":
         return AnthropicModel(model=model, api_key=key)

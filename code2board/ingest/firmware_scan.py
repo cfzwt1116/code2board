@@ -21,9 +21,10 @@ SOURCE_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc", ".ino"}
 SKIP_DIRS = {"Drivers", "Middlewares", ".git", "build", "Debug", "Release", ".pio"}
 
 _INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[">]')
-_HEX = re.compile(r"\b0[xX]([0-9A-Fa-f]{2})\b")
+_HEX = re.compile(r"\b0[xX]([0-9A-Fa-f]{2})[uUlL]*\b")
+_COMMENTS = re.compile(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|//[^\n]*|/\*.*?\*/''', re.S)
 # 只认明确写了地址的行；不能用 "i2c"，否则 cmd(hi2c, 0xAE) 这类命令字节会被误当成地址
-_ADDR_HINT = re.compile(r"addr|address|slave", re.IGNORECASE)
+_ADDR_HINT = re.compile(r"\b(\w*(?:addr(?:ess)?|slave)\w*)\b\s*(?:=\s*)?\(*\s*$", re.I)
 _HAL_HANDLE = re.compile(r"\bHAL_(I2C|UART|USART|SPI|ADC|TIM)_(\w+)\s*\(\s*&h(i2c|uart|usart|spi|adc|tim)(\d+)")
 _PIN_DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)_Pin\s+GPIO_PIN_(\d+)\b")
 _PORT_DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)_GPIO_Port\s+GPIO([A-K])\b")
@@ -60,20 +61,20 @@ def _iter_sources(root: Path):
 
 
 def _address_clue(line: str, where: str) -> list[I2CAddressClue]:
-    if not _ADDR_HINT.search(line):
-        return []
     out = []
     for m in _HEX.finditer(line):
+        hint = _ADDR_HINT.search(line[:m.start()])
+        if not hint or re.search(r"(?:^|_)(?:reg|register|flash|base|mem|ram|ip)(?:_|$)", hint[1], re.I):
+            continue
         value = int(m.group(1), 16)
         tail = line[m.end() :]
         explicit_shift = re.match(r"\s*\)?\s*<<\s*1", tail) is not None
-        if explicit_shift:
-            out.append(I2CAddressClue(source=where, text=line.strip(), value_7bit=f"0x{value:02X}", shifted=True))
-        elif value > 0x7F:
-            # 8 位写地址，例如 0x78 → 0x3C
-            out.append(I2CAddressClue(source=where, text=line.strip(), value_7bit=f"0x{value >> 1:02X}", shifted=True))
-        elif 0x08 <= value <= 0x77:
-            out.append(I2CAddressClue(source=where, text=line.strip(), value_7bit=f"0x{value:02X}", shifted=False))
+        # 0x78..0x7F 是保留的 7 位地址区。0x78 常用作 0x3C 的写地址。
+        shifted = not explicit_shift and value >= 0x78
+        addr = value >> 1 if shifted else value
+        if 0x08 <= addr <= 0x77:
+            out.append(I2CAddressClue(source=where, text=line.strip(), value_7bit=f"0x{addr:02X}",
+                                      shifted=explicit_shift or shifted))
     return out
 
 
@@ -87,6 +88,7 @@ def scan_firmware(root: str | Path) -> FirmwareClues:
         rel = path.relative_to(root).as_posix()
         clues.files.append(rel)
         text = path.read_text(encoding="utf-8", errors="replace")
+        text = _COMMENTS.sub(lambda m: m[1] or (" " + "\n" * m[0].count("\n")), text)
         for no, line in enumerate(text.splitlines(), start=1):
             where = f"{rel}:{no}"
             if m := _INCLUDE.match(line):
@@ -104,7 +106,7 @@ def scan_firmware(root: str | Path) -> FirmwareClues:
             for m in _GPIO_OP.finditer(line):
                 if m.group(2) == m.group(3):
                     clues.gpio_usage.setdefault(m.group(2), []).append(
-                        Clue(source=where, text=f"{m.group(1)}: {line.strip()}")
+                        Clue(source=where, text=line.strip())
                     )
 
     for label, number in pin_numbers.items():
