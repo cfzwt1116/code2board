@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+if not (ROOT_DIR / "cases").is_dir():  # 非可编辑安装时退回到当前目录
+    ROOT_DIR = Path.cwd()
 
 
 def load_design(case: int, decisions_path: Path | None = None):
