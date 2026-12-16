@@ -17,7 +17,7 @@
 | M1 意图推断（大模型） | 固件源码 → 模块清单 → 规则校验 → `decisions.json` | ✅ 本地 Ollama `qwen2.5:7b` 跑通三案例（`runs/inference/1..3.json`） |
 | **参考设计流水线 rev2** | 参考设计 → 新工程 → 原理图 → PCB → 布线 → 铺铜 → DRC → 导出 → 独立核验 | ✅ 三案例均已验证：DRC 0 / 铜层与制造文件核验通过 |
 | 自动布线 | 板框（API 自动画）+ `autoRouting` | ✅ rev2 全部网络布通，DRC 0 |
-| M2 知识库 | 9 个模块 + STM32F103 最小系统模板 + BOM + 冲突检查 | ✅ 载板模式可用 |
+| M2 知识库 | 10 个模块 + STM32F103 最小系统模板 + BOM + 冲突检查 | ✅ 可用 |
 | M3 照片识别 | 观测 JSON → 器件匹配 → 连线校验 | ⚠️ 只有规则部分；输入是手写观测样例，**尚未接视觉模型** |
 | 案例 | 三案例均为 `.ioc` + 固件源码 | ✅ 固件经 arm-none-eabi-gcc 交叉编译通过（`cases/build.py`） |
 
@@ -41,9 +41,10 @@ python -m code2board.cli_main run cases\case1_ioc\case1.ioc --decisions runs\cas
 #    → 引脚契约、外设放置、PCB 导入、板框（没有就自动画）、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
 
 # 3.5) 参考设计流水线 rev2（F103 参考设计 → 新工程 → 布线 / 铺铜 → DRC → 独立核验 → 导出）
-python -X utf8 scripts\rev_build.py 1 --root runs\rev2-1
-python -X utf8 scripts\rev_build.py 1 --root runs\rev2-1 --verify   # 只重开已建工程做核验与导出
-#    → runs/rev2-N/{C2B 工程, board.json, exports/, verify.json, pcb.png}
+python -m code2board.cli_main board 1 --root runs\rev2-1          # CLI 入口
+python -m code2board.cli_main board 1 --root runs\rev2-1 --verify # 只重开已建工程做核验与导出
+python -X utf8 scripts\rev_build.py 1 --root runs\rev2-1          # 等价的脚本入口
+#    → runs/rev2-N/{C2B 工程, board.json, exports/, verify.json, pcb.png, schematic.png, assembly.png}
 
 # 4) 决策转 BOM 与冲突报告（纯本地）
 python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip-level]

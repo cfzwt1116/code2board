@@ -119,6 +119,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_board(args: argparse.Namespace) -> int:
+    from code2board.synth.rev import run
+
+    return run(args)
+
+
 def _cmd_plan(args: argparse.Namespace) -> int:
     import json as _json
     from pathlib import Path as _Path
@@ -242,6 +248,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--allow-sample", action="store_true",
                    help="允许手写样例/假模型决策（仅调试；运行记录会标注来源）")
     r.set_defaults(func=_cmd_run)
+
+    bd = sub.add_parser(
+        "board", help="参考设计流水线：decisions -> 参考设计 -> 工程 -> 布线/铺铜 -> DRC -> 核验导出"
+    )
+    from code2board.synth.rev import add_args as _add_board_args
+
+    _add_board_args(bd)
+    bd.set_defaults(func=_cmd_board)
 
     pl = sub.add_parser("plan", help="从 decisions.json 生成 BOM 与冲突报告（纯本地，不碰编辑器）")
     pl.add_argument("decisions")
