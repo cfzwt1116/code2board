@@ -206,7 +206,9 @@ return ps.map(c => ({ id: c.primitiveId, des: c.designator || null, type: c.comp
             res.warnings.append(f"PCB 没有板框，且自动创建失败：{made.get('reason', made)}")
 
     # 6) DRC
-    _, drc = pcb.drc_clean(editor)
+    passed, drc = pcb.drc_clean(editor)
+    if not passed:
+        raise EditorError(f"DRC 未通过，停止导出：{drc.get('totalCount')}")
     res.drc_total = drc.get("totalCount")
 
     # 7) 导出

@@ -63,7 +63,7 @@ return { ok: !!l, before, after, primitiveId: l ? (l.primitiveId || null) : null
 """
 
 _JS_DRC = """
-const ok = await eda.pcb_Drc.check();
+const ok = await eda.pcb_Drc.check(true,false,false);
 const r = await eda.pcb_Drc.getDrcResult();
 return { ok: !!ok, result: r === undefined ? null : r };
 """
@@ -166,7 +166,10 @@ def drc_clean(editor: Editor) -> tuple[bool, dict]:
     """DRC 门禁：totalCount === 0 才算通过。"""
     v = run_drc(editor)
     result = v.get("result") or {}
-    return int(result.get("totalCount") or 0) == 0, result
+    if type(result.get("totalCount")) is not int:
+        raise EditorError("DRC 缺少有效的 totalCount")
+    ok = v.get("ok") is True and result["totalCount"] == 0 and not result.get("violations")
+    return ok, result
 
 
 def save(editor: Editor) -> bool:

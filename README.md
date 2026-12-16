@@ -14,11 +14,12 @@
 |---|---|---|
 | M0 技术验证 | 编辑器 API 能力边界（S0–S5） | ✅ 完成，见 `docs/S*-实测结论.md` |
 | M1 主链路（编辑器侧） | `.ioc` → 放置器件 → 引脚契约 → 导入 PCB → 板框 → DRC → 导出 | ✅ 实机跑通，引脚契约 6/6、6/6、5/5 |
-| M1 意图推断（大模型） | 固件源码 → 模块清单 → 规则校验 → `decisions.json` | ⚠️ 代码与测试完成，**尚未用真实模型跑过** |
-| 自动布线 | 板框（API 自动画）+ `autoRouting` | ⚠️ 测试工程上 1 个网络布通；主流程还没批量给焊盘设网络 |
+| M1 意图推断（大模型） | 固件源码 → 模块清单 → 规则校验 → `decisions.json` | ✅ 本地 Ollama `qwen2.5:7b` 跑通三案例（`runs/inference/1..3.json`） |
+| **参考设计流水线 rev2** | 参考设计 → 新工程 → 原理图 → PCB → 布线 → 铺铜 → DRC → 导出 → 独立核验 | ✅ case1 已验证：25 器件 / 15 网络 / DRC 0 / 铜层与制造文件核验通过 |
+| 自动布线 | 板框（API 自动画）+ `autoRouting` | ✅ rev2 全部网络布通，DRC 0 |
 | M2 知识库 | 9 个模块 + STM32F103 最小系统模板 + BOM + 冲突检查 | ✅ 载板模式可用 |
 | M3 照片识别 | 观测 JSON → 器件匹配 → 连线校验 | ⚠️ 只有规则部分；输入是手写观测样例，**尚未接视觉模型** |
-| 案例 | case1 有固件源码；case2/case3 目前只有 `.ioc` | ⚠️ 进行中 |
+| 案例 | 三案例均为 `.ioc` + 固件源码 | ✅ 固件经 arm-none-eabi-gcc 交叉编译通过（`cases/build.py`） |
 
 > 关于样例：`cases/*/decisions.sample.json` 和 `breadboard.sample.json` 都是**手写样例**，用于开发和测试，不是模型输出。
 > `c2b run` 默认拒绝非真实模型产出的决策文件；调试时需显式加 `--allow-sample`，运行记录会标注来源。
@@ -38,6 +39,11 @@ python -m code2board.cli_main intent --ioc cases\case1_ioc\case1.ioc --src cases
 # 3) 编辑器侧主链路（需嘉立创EDA专业版客户端打开着）
 python -m code2board.cli_main run cases\case1_ioc\case1.ioc --decisions runs\case1.decisions.json
 #    → 引脚契约、外设放置、PCB 导入、板框（没有就自动画）、DRC、Gerber/BOM/坐标、runs/<时间戳>/run.json
+
+# 3.5) 参考设计流水线 rev2（F103 参考设计 → 新工程 → 布线 / 铺铜 → DRC → 独立核验 → 导出）
+python -X utf8 scripts\rev_build.py 1 --root runs\rev2-1
+python -X utf8 scripts\rev_build.py 1 --root runs\rev2-1 --verify   # 只重开已建工程做核验与导出
+#    → runs/rev2-N/{C2B 工程, board.json, exports/, verify.json, pcb.png}
 
 # 4) 决策转 BOM 与冲突报告（纯本地）
 python -m code2board.cli_main plan cases\case1_ioc\decisions.sample.json [--chip-level]
@@ -87,7 +93,8 @@ python -m pytest -q
 | `.ioc` 解析、器件放置、引脚契约 | ✅ | |
 | 导入 PCB / 自动布局 / DRC / 三件导出 | ✅ | `autoLayout` 实测 16 元件 9.3 秒 |
 | 画板框 | ✅ | `pcb_PrimitivePolyline.create("", 11, polygon, 10, false)`，见 `docs/板框API最终结论.md` |
-| 自动布线 | ⚠️ | 有板框后可布通；主流程待补「按网表设置焊盘网络」 |
+| 自动布线 | ✅ | rev2 按网表设焊盘网络并布通；DRC 0，独立铜层核验通过 |
+| 独立核验 | ✅ | `verify/copper.py`（shapely 连通性）、`verify/manufacture.py`（BOM/坐标/Gerber/飞针/钻孔） |
 | 可制造性检查（DFM） | ❌ | 当前客户端版本限制（`NOT_PRIVATE`），见 `docs/DFM不可用.md` |
 | 下单 | 人工 | 需在嘉立创下单页确认工艺参数 |
 

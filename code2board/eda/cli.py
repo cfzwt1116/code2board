@@ -31,7 +31,7 @@ _WINDOWS_GLOBS = (
     os.path.expandvars(r"%LOCALAPPDATA%\Programs\*\lceda-pro.exe"),
 )
 
-# 待 S0 确认
+# 嘉立创EDA 专业版 4.1.126 实测
 SESSION_FLAG = os.environ.get("C2B_SESSION_FLAG", "--session")
 
 
@@ -120,11 +120,11 @@ class LcedaCli:
         return self.run("doctor")
 
     def session_open(self, *args: str) -> CliResult:
-        return self.run("session", "open", *args)
+        return self.run("open", *args)
 
     def invoke(self, code: str, session: str | None = None) -> CliResult:
         args = ["invoke", "--ext-uuid", "eda"]
         if session:
             args += [SESSION_FLAG, session]
-        args.append(code)
+        args += ["--code", code]
         return self.run(*args)
